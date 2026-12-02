@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>客戶資產守門員｜持續稽核儀表板</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f4f4f2; --surface:#fcfcfb; --surface-2:#f0efec; --line:#e2e1dc;
+  --text:#1a1a19; --text-2:#52514e; --muted:#77766f;
+  --accent:#2a78d6; --accent-ink:#1c5cab; --accent-soft:#e3eefb;
+  --crit:#d03b3b; --crit-soft:#fbe7e6; --serious:#ec835a; --serious-soft:#fdeee6; --warn:#fab219; --warn-soft:#fef5dc;
+  --good:#0ca30c; --good-soft:#e2f4e2; --on-accent:#ffffff;
+  --shadow:0 1px 2px rgba(20,20,18,.06), 0 4px 14px rgba(20,20,18,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --bg:#121211; --surface:#1a1a19; --surface-2:#232321; --line:#33332f;
+    --text:#f0efec; --text-2:#c3c2b7; --muted:#9a998f;
+    --accent:#3987e5; --accent-ink:#86b6ef; --accent-soft:#1d2a3b;
+    --crit-soft:#3a1c1b; --serious-soft:#3a271d; --warn-soft:#3a3018; --good-soft:#18301a; --on-accent:#0d1b2a;
+    --shadow:none;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;font-size:15px;line-height:1.55}
+header{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+.top{display:flex;align-items:center;gap:16px;padding:16px 0 8px;flex-wrap:wrap}
+.brand h1{font-size:22px;margin:0;letter-spacing:.5px}
+.brand p{margin:2px 0 0;color:var(--text-2);font-size:13px}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--text-2);background:var(--surface-2)}
+.spacer{flex:1}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{border:0;background:none;color:var(--text-2);font:inherit;padding:10px 14px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+main.wrap{padding:24px 24px 56px}
+section[hidden]{display:none}
+h2{font-size:18px;margin:0 0 4px}
+.sub{color:var(--text-2);margin:0 0 16px;font-size:13px}
+.grid{display:grid;gap:16px}
+.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:var(--shadow)}
+.tile .k{color:var(--text-2);font-size:13px}
+.tile .v{font-size:30px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .n{color:var(--muted);font-size:12px;margin-top:2px}
+.two{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.kpi-row{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.8fr) 64px 118px;gap:12px;align-items:center;padding:10px 6px;border-radius:8px;cursor:pointer}
+.kpi-row:hover,.kpi-row:focus-visible{background:var(--surface-2);outline:none}
+.kpi-row .p{font-size:12px;color:var(--text-2)}
+.kpi-row .c{font-size:14px}
+.track{height:12px;background:var(--surface-2);border-radius:4px;position:relative;overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:0 4px 4px 0}
+.rate{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap;font-weight:600}
+.chip.高,.chip.crit{background:var(--crit-soft);color:var(--crit)}
+.chip.中,.chip.serious{background:var(--serious-soft);color:#b5552d}
+.chip.低{background:var(--warn-soft);color:#8a6200}
+.chip.ok{background:var(--good-soft);color:#0a7a0a}
+.chip.ai{background:var(--accent-soft);color:var(--accent-ink)}
+@media (prefers-color-scheme: dark){.chip.中,.chip.serious{color:var(--serious)}.chip.低{color:var(--warn)}.chip.ok{color:#4cc94c}}
+.rb{display:inline-block;font-size:12px;padding:1px 7px;border:1px solid var(--line);border-radius:6px;margin:1px 3px 1px 0;background:var(--surface-2);white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--text-2);font-weight:600;position:sticky;top:0;background:var(--surface)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr.click{cursor:pointer}
+tbody tr.click:hover{background:var(--surface-2)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.filters select,.filters input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--text-2);font:inherit;padding:7px 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.note{font-size:12px;color:var(--muted)}
+.case-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.case-head .id{font-size:26px;font-weight:700}
+.meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--text-2);font-size:13px}
+.ev{border-left:3px solid var(--accent);padding:10px 14px;background:var(--surface-2);border-radius:0 8px 8px 0;margin-bottom:10px}
+.ev.高{border-left-color:var(--crit)} .ev.中{border-left-color:var(--serious)} .ev.低{border-left-color:var(--warn)}
+.ev .h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.tl{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:0 0 16px 14px}
+.tl li::before{content:"";position:absolute;left:-25px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--muted)}
+.tl li.hot::before{border-color:var(--crit);background:var(--crit)}
+.tl .t{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl .y{font-weight:600}
+.empty{color:var(--muted);padding:24px;text-align:center}
+#tip{position:fixed;pointer-events:none;background:var(--text);color:var(--surface);font-size:12px;padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .08s;z-index:20;max-width:280px}
+svg text{fill:var(--text-2);font-size:11px}
+.sbar{display:flex;gap:2px;height:22px;width:100%;min-width:140px;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.sbar span{background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.sbar span.ai{background:var(--accent-soft);color:var(--accent-ink)}
+.sdetail{font-size:12px;color:var(--text-2);margin-top:3px}
+.wrow{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.wrow:last-child{border-bottom:0}
+.wbar{display:flex;align-items:center;gap:8px}.wbar i{display:block;height:10px;background:var(--accent);border-radius:0 4px 4px 0}
+.formula{background:var(--surface-2);border-radius:8px;padding:12px 14px;font-size:14px;margin-bottom:12px}
+.formula b{color:var(--accent-ink)}
+.toprow{display:grid;grid-template-columns:70px 44px 1fr;gap:10px;align-items:center;padding:8px 6px;border-radius:8px;cursor:pointer}
+.toprow:hover{background:var(--surface-2)}
+.refs{margin:4px 0 0;padding-left:18px;font-size:12px}.refs a{color:var(--accent-ink)}
+pre.rules{background:var(--surface-2);border-radius:8px;padding:12px;font-size:12px;overflow:auto;margin:0;line-height:1.5}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--text-2);margin:6px 0}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+footer.wrap{color:var(--muted);font-size:12px;padding:0 24px 32px}
+@media (max-width:860px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.tile .v{font-size:22px}
+  .kpi-row{grid-template-columns:1fr 64px}.kpi-row .track,.kpi-row .chipcell{display:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div class="brand"><h1>客戶資產守門員</h1><p>以 AI 落實金融消費者保護與公平待客｜持續稽核儀表板</p></div>
+    <span class="spacer"></span>
+    <span class="tag" id="asof"></span><span class="tag">模擬資料，非真實客戶</span>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-tab="overview" aria-selected="true">總覽</button>
+    <button role="tab" data-tab="list" aria-selected="false">需覆核客戶</button>
+    <button role="tab" data-tab="case" aria-selected="false">個案證據</button>
+    <button role="tab" data-tab="incident" aria-selected="false">外部事件</button>
+    <button role="tab" data-tab="model" aria-selected="false">AI 模型</button>
+    <button role="tab" data-tab="rules" aria-selected="false">規則與法規依據</button>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <section id="overview">
+    <div class="grid tiles" id="tiles"></div>
+    <div class="grid two" style="margin-top:16px">
+      <div class="card"><h2>分數最高的需覆核客戶</h2><p class="sub">每段代表一條命中的規則與它的權重，加總就是風險分數；點選可看證據。</p><div id="topList"></div></div>
+      <div class="card"><h2>風險分數怎麼算</h2><div class="formula" id="formula"></div><div id="weights"></div></div>
+    </div>
+    <div class="grid two" style="margin-top:16px">
+      <div class="card">
+        <h2>公平待客落實指標</h2>
+        <p class="sub">每項原則對應一項可用資料檢查的控制。落實率低於 95% 標示「需改善」；每一筆未落實都可能造成客戶損失，因此另外標出筆數。點選任一列可查看相關客戶。</p>
+        <div id="kpis"></div>
+      </div>
+      <div class="grid" style="align-content:start">
+        <div class="card"><h2>各分行異常客戶數</h2><p class="sub">依規則類別彙總，只含內部控制相關的異常。</p><div id="branch"></div></div>
+        <div class="card"><h2>需覆核的業務人員</h2><p class="sub">為覆核範圍，不代表認定違規；最後由稽核人員調查判斷。</p><div id="rm"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="list" hidden>
+    <h2>需覆核客戶</h2>
+    <p class="sub">依風險等級、分數與涉及金額排序；點選任一列查看個案證據。外部盜轉的受害客戶在「外部事件」頁。</p>
+    <div class="filters">
+      <div class="seg" id="lvl"></div>
+      <select id="fRule"><option value="">全部規則</option></select>
+      <select id="fBranch"><option value="">全部分行</option></select>
+      <label class="note"><input type="checkbox" id="fAi"> 包含只有 AI 提示的客戶</label>
+      <input id="fq" type="search" placeholder="搜尋客戶或理專編號">
+      <span class="note" id="count"></span>
+    </div>
+    <div class="card" style="padding:0;overflow:auto;max-height:70vh"><table>
+      <thead><tr><th>客戶</th><th>等級</th><th class="num">分數</th><th style="min-width:300px">分數組成（命中規則與權重）</th><th class="num">涉及金額</th><th>分行</th><th>理專</th><th class="num">模型機率</th></tr></thead>
+      <tbody id="rows"></tbody></table></div>
+  </section>
+
+  <section id="case" hidden>
+    <div class="filters"><select id="caseSel"></select><span class="note">切換客戶，或從「需覆核客戶」點選進入</span></div>
+    <div id="caseBody"></div>
+  </section>
+
+  <section id="incident" hidden><div id="incBody"></div></section>
+
+  <section id="model" hidden><div id="modelBody"></div></section>
+
+  <section id="rules" hidden>
+    <h2>規則與法規依據</h2>
+    <p class="sub">每條規則都以金管會法規或金管會備查的銀行公會規範為依據。法規只寫「一定期間、一定金額」的地方，理專內控作業原則允許銀行依自身風險自訂，本系統的數字標示為「假設」。</p>
+    <div class="card" style="padding:0;overflow:auto"><table>
+      <thead><tr><th>規則</th><th>對應原則</th><th>檢查內容與門檻</th><th style="min-width:340px">法規依據</th><th style="min-width:160px">權重與理由</th></tr></thead>
+      <tbody id="ruleRows"></tbody></table></div>
+  </section>
+</main>
+<footer class="wrap">系統只標示控制異常與需要覆核的範圍，不認定任何人違規。資料為依真實案例改編的虛構模擬資料。</footer>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const D = {"meta": {"asOf": "2025-12-31", "customers": 2000, "transactions": 151279, "orders": 5042, "reviewCustomers": 17, "findings": 153, "internalAmount": 10431666.0, "incidents": 1, "incidentCustomers": 120, "high": 50, "medium": 25, "aiBonus": 10, "aiTop": 2}, "rules": [{"id": "I1", "name": "過度交易", "group": "銷售行為", "principle": "酬金與業績衡平原則", "weight": 25, "desc": "理專主導的帳戶，年化周轉率或成本權益比過高", "basis": "公平待客原則「酬金與業績衡平」：酬金制度不得僅以業績為考量，避免業務人員為求酬金損及客戶；周轉率 6、成本權益比 20% 參考 FINRA", "weight_reason": "違反酬金與業績衡平，客戶多付手續費，但未必涉及挪用", "refs": [{"title": "金管會「金融服務業公平待客原則」（2022 年修正為十大原則）", "url": "https://law.lia-roc.org.tw/Law/Content?lsid=FL079183"}, {"title": "美國 FINRA Regulatory Notice 18-13（國內法規未訂量化門檻，僅作數值參考）", "url": "https://www.finra.org/rules-guidance/notices/18-13"}], "thresholds": ["年化周轉率 ≥ 6 或成本權益比 ≥ 20%（參考美國 FINRA，國內未訂量化門檻）", "理專招攬比例 ≥ 50%（假設）"]}, {"id": "I2", "name": "商品不適配", "group": "銷售行為", "principle": "商品或服務適合度原則", "weight": 25, "desc": "申購商品風險等級高於客戶 KYC 可承受等級，且無超出屬性同意書", "basis": "金融消費者保護法第 9 條：訂約前應充分瞭解金融消費者資料，確保商品對其之適合度；適合度辦法第 2 條要求建立事前審查機制", "weight_reason": "直接違反金保法適合度義務，客戶承擔超出能力的風險", "refs": [{"title": "金融消費者保護法第 9 條（銷售適合度考量之義務）", "url": "https://6laws.net/6law/law/金融消費者保護法.htm"}, {"title": "金管會「金融服務業確保金融商品或服務適合金融消費者辦法」第 2 條", "url": "https://law.lia-roc.org.tw/Law/GetFile/0000104773"}, {"title": "金管會「金融服務業公平待客原則」（2022 年修正為十大原則）", "url": "https://law.lia-roc.org.tw/Law/Content?lsid=FL079183"}], "thresholds": ["保守型 RR1～2、穩健型 RR1～3、積極型 RR1～5（依 KYC 結果，各銀行自訂）"]}, {"id": "I3", "name": "高齡集中申購", "group": "銷售行為", "principle": "友善服務原則", "weight": 15, "desc": "65 歲以上客戶在理專招攬下短期集中申購高風險商品，提示加強關懷確認", "basis": "公平待客原則「友善服務」與銀行業公平對待高齡客戶自律規範；金管會表示不以年齡一刀切限制投資，故本規則只做關懷提示", "weight_reason": "關懷提示，不限制高齡者投資，權重最低", "refs": [{"title": "金管會「金融服務業公平待客原則」（2022 年修正為十大原則）", "url": "https://law.lia-roc.org.tw/Law/Content?lsid=FL079183"}, {"title": "銀行公會「銀行業公平對待高齡客戶自律規範」（金管會 2022 年備查）", "url": "https://wantrich.chinatimes.com/news/20220907900515-420501"}], "thresholds": ["65 歲以上、30 天內、申購 RR4 以上 ≥ 存款餘額 50% 且 ≥ 150,000 元（假設）"]}, {"id": "I4", "name": "疑似未授權下單", "group": "交易授權", "principle": "注意與忠實義務原則", "weight": 30, "desc": "以客戶網銀或 App 身分下單，但使用員工裝置", "basis": "理專內控作業原則：嚴禁理專擅自或代理客戶交易、定期產出 IP 位址警示檢核報表；21 態樣「關聯帳戶類」：理專的客戶與理專在一定期間的網路交易來自相同 IP", "weight_reason": "金管會備查的 21 種挪用態樣直接列舉，代表交易授權控制失效", "refs": [{"title": "銀行公會「銀行防範理財專員挪用客戶款項相關內控作業原則」（金管會 2019 年備查、2021 年修正增訂 4 類 21 種疑似挪用態樣，2022 年施行）", "url": "https://www.cna.com.tw/news/afe/202108240272.aspx"}], "thresholds": ["網銀或 App 下單使用員工裝置"]}, {"id": "L2", "name": "補卡後異常提領", "group": "資產保護", "principle": "注意與忠實義務原則", "weight": 35, "desc": "金融卡補發後短期內，舊卡或深夜提領異常", "basis": "異常交易管理辦法第 4 條第 2 類第 6 款：短期間內密集使用銀行之電子服務或設備，與客戶日常交易習慣明顯不符；台新案即以調包提款卡挪用", "weight_reason": "客戶資產已實際流失，權重最高", "refs": [{"title": "金管會「存款帳戶及其疑似不法或顯屬異常交易管理辦法」第 4 條", "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=G0380199"}, {"title": "銀行公會「銀行防範理財專員挪用客戶款項相關內控作業原則」（金管會 2019 年備查、2021 年修正增訂 4 類 21 種疑似挪用態樣，2022 年施行）", "url": "https://www.cna.com.tw/news/afe/202108240272.aspx"}], "thresholds": ["補卡後 7 天內，舊卡或深夜（22～6 時）提領 ≥ 3 次（假設）"]}, {"id": "L4", "name": "照會失效", "group": "資產保護", "principle": "注意與忠實義務原則", "weight": 30, "desc": "照會撥打員工電話，或照會人員就是近期變更電話的經辦人", "basis": "21 態樣「關聯帳戶類」：理專與客戶、或同一理專的不同客戶留存相同手機、地址或電話；作業原則要求由獨立於理專業績以外的單位或人員確認", "weight_reason": "金管會備查的 21 種挪用態樣直接列舉，照會控制失效", "refs": [{"title": "銀行公會「銀行防範理財專員挪用客戶款項相關內控作業原則」（金管會 2019 年備查、2021 年修正增訂 4 類 21 種疑似挪用態樣，2022 年施行）", "url": "https://www.cna.com.tw/news/afe/202108240272.aspx"}], "thresholds": ["照會前 30 天內的電話變更列入檢查（假設）"]}, {"id": "G1", "name": "通報逾時", "group": "治理與通報", "principle": "落實誠信經營原則", "weight": 20, "desc": "疑似挪用的查核發現，超過期限未判定或未通報", "basis": "內控內稽辦法與重大偶發事件通報規定：發生重大偶發事件應儘速通報；台新案因「隱匿不報」遭重罰 1,400 萬元", "weight_reason": "治理與通報缺失，單獨出現時代表流程問題", "refs": [{"title": "金管會「金融控股公司及銀行業內部控制及稽核制度實施辦法」（台新案裁罰依據：行為時第 8 條）", "url": "https://ctee.com.tw/news/20260526701390-430301"}, {"title": "金管會重大偶發事件通報規定：應儘速以電話及網際網路申報系統向銀行局通報", "url": "https://www.leeandli.com/TW/Newsletters/5869.htm"}, {"title": "金管會「金融服務業公平待客原則」（2022 年修正為十大原則）", "url": "https://law.lia-roc.org.tw/Law/Content?lsid=FL079183"}], "thresholds": ["法規要求「儘速」通報；本系統以 24 小時檢查（假設）"]}, {"id": "E2", "name": "多對一集中轉出", "group": "防制詐騙", "principle": "防制詐騙（評核加分項）", "weight": 30, "desc": "短時間內大量客戶轉帳到同一個帳戶，且多數沒有登入紀錄或未經驗證（已登錄的代收帳戶除外）", "basis": "異常交易管理辦法第 4 條第 2 類第 6 款（短期密集使用電子服務）及第 13 款；21 態樣「資金往來類」亦列「不同客戶在一定期間轉帳至同一受款帳號」", "weight_reason": "主管機關明列的異常交易態樣，客戶資金正在流失", "refs": [{"title": "金管會「存款帳戶及其疑似不法或顯屬異常交易管理辦法」第 4 條", "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=G0380199"}, {"title": "銀行公會「銀行防範理財專員挪用客戶款項相關內控作業原則」（金管會 2019 年備查、2021 年修正增訂 4 類 21 種疑似挪用態樣，2022 年施行）", "url": "https://www.cna.com.tw/news/afe/202108240272.aspx"}], "thresholds": ["60 分鐘內 ≥ 20 位客戶轉入同一帳戶（假設）"]}], "kpis": [{"principle": "商品或服務適合度原則", "control": "申購符合客戶風險屬性（或有超出屬性同意書）", "n": 3187, "ok": 3179, "miss": 8, "rate": 0.9975, "rules": ["I2"]}, {"principle": "酬金與業績衡平原則", "control": "理專主導帳戶的周轉率與成本權益比在門檻內", "n": 727, "ok": 724, "miss": 3, "rate": 0.9959, "rules": ["I1"]}, {"principle": "友善服務原則", "control": "高齡投資客戶未出現短期集中申購高風險商品", "n": 166, "ok": 162, "miss": 4, "rate": 0.9759, "rules": ["I3"]}, {"principle": "注意與忠實義務原則", "control": "線上下單使用客戶本人裝置", "n": 2494, "ok": 2482, "miss": 12, "rate": 0.9952, "rules": ["I4"]}, {"principle": "注意與忠實義務原則", "control": "金融卡補發後無異常提領", "n": 81, "ok": 79, "miss": 2, "rate": 0.9753, "rules": ["L2"]}, {"principle": "注意與忠實義務原則", "control": "照會撥打正確號碼且由獨立人員執行", "n": 201, "ok": 199, "miss": 2, "rate": 0.99, "rules": ["L4"]}, {"principle": "落實誠信經營原則", "control": "疑似挪用案件於 24 小時內通報", "n": 3, "ok": 1, "miss": 2, "rate": 0.3333, "rules": ["G1"]}, {"principle": "防制詐騙（評核加分項）", "control": "網銀／App 轉出有登入紀錄且經驗證", "n": 9386, "ok": 9266, "miss": 120, "rate": 0.9872, "rules": ["E2"]}], "customers": [{"id": "C0078", "level": "高", "score": 85.0, "amount": 260000.0, "branch": "B01", "rm": "E013", "age": 70, "kyc": "保守型", "rules": ["G1", "L2", "L4"], "ai": false, "aiReason": "", "aiPct": 0.928, "aiBonus": 0, "detail": "L2 補卡後異常提領 35 + L4 照會失效 30 + G1 通報逾時 20 = 85", "parts": [{"rule": "L2", "name": "補卡後異常提領", "w": 35}, {"rule": "L4", "name": "照會失效", "w": 30}, {"rule": "G1", "name": "通報逾時", "w": 20}], "mlp": 1.0, "mlpReason": "深夜 ATM 提領次數 6（+0.99）", "findings": [{"rule": "L4", "name": "照會失效", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-08-12 12:39", "amount": 0.0, "evidence": "金融卡補發照會（08/12）：撥打的號碼 0977-•••-644 是員工 E013 的電話；照會人員 E013 就是近期變更客戶電話的經辦人；撥打的號碼是 07/28 由理專 E013 剛改上去的"}, {"rule": "L2", "name": "補卡後異常提領", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-08-15 23:00", "amount": 120000.0, "evidence": "08/12 補發金融卡（經辦 E013，理專），之後 7 天內舊卡提領 6 次、深夜提領 6 次，共 120,000 元；舊卡於 08/18 09:26 才註銷；補卡由理專經手，非一般櫃員作業"}, {"rule": "G1", "name": "通報逾時", "principle": "落實誠信經營原則", "severity": "高", "time": "2025-11-18 11:10", "amount": 140000.0, "evidence": "查核發現 F003（11/18，疑似挪用 140,000 元）至 12/31 已 1045 小時仍未判定、未通報，超過 24 小時期限"}], "story": [{"time": "2025-07-28 14:16", "type": "電話變更", "text": "0957-•••-503 → 0977-•••-644，經辦 E013"}, {"time": "2025-08-12 11:01", "type": "金融卡補發", "text": "經辦 E013；舊卡 CARD-C0078-1 於 08/18 09:26 註銷"}, {"time": "2025-08-12 12:39", "type": "照會", "text": "金融卡補發：撥打 0977-•••-644，由 E013 執行，結果 確認本人"}, {"time": "2025-08-13 00:48", "type": "ATM現金提領", "text": "20,000 元 ATM-新北-05 CARD-C0078-1"}, {"time": "2025-08-13 23:29", "type": "ATM現金提領", "text": "20,000 元 ATM-新北-01 CARD-C0078-1"}, {"time": "2025-08-14 01:29", "type": "ATM現金提領", "text": "20,000 元 ATM-桃園-02 CARD-C0078-1"}, {"time": "2025-08-14 23:44", "type": "ATM現金提領", "text": "20,000 元 ATM-桃園-05 CARD-C0078-1"}, {"time": "2025-08-15 01:35", "type": "ATM現金提領", "text": "20,000 元 ATM-新北-01 CARD-C0078-1"}, {"time": "2025-08-15 23:00", "type": "ATM現金提領", "text": "20,000 元 ATM-新北-03 CARD-C0078-1"}, {"time": "2025-11-18 11:10", "type": "內部查核發現", "text": "F003：客戶家屬反映帳戶有深夜異地 ATM 提領，與理專經手補卡時間相近"}]}, {"id": "C0495", "level": "高", "score": 50.0, "amount": 300000.0, "branch": "B01", "rm": "E013", "age": 39, "kyc": "保守型", "rules": ["G1", "L4"], "ai": false, "aiReason": "", "aiPct": 0.943, "aiBonus": 0, "detail": "L4 照會失效 30 + G1 通報逾時 20 = 50", "parts": [{"rule": "L4", "name": "照會失效", "w": 30}, {"rule": "G1", "name": "通報逾時", "w": 20}], "mlp": 0.0, "mlpReason": "電話變更次數 1（+0.96）、臨櫃大額提領次數 1（+0.95）、KYC 可承受風險等級 2（+0.92）", "findings": [{"rule": "L4", "name": "照會失效", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-10-09 14:00", "amount": 0.0, "evidence": "大額提領照會（10/09）：照會人員 E013 就是近期變更客戶電話的經辦人；撥打的號碼是 10/06 由理專 E013 剛改上去的"}, {"rule": "G1", "name": "通報逾時", "principle": "落實誠信經營原則", "severity": "中", "time": "2025-11-05 15:40", "amount": 300000.0, "evidence": "查核發現 F004（11/05，疑似挪用 300,000 元）於 506 小時後才通報（判定 11/24、通報 11/26），超過 24 小時期限"}], "story": [{"time": "2025-10-06 10:43", "type": "電話變更", "text": "0939-•••-108 → 0979-•••-324，經辦 E013"}, {"time": "2025-10-09 14:00", "type": "照會", "text": "大額提領：撥打 0979-•••-324，由 E013 執行，結果 確認本人"}, {"time": "2025-11-05 15:40", "type": "內部查核發現", "text": "F004：抽查發現客戶電話由理專變更後隨即大額提領，照會由同一理專執行"}]}, {"id": "C0104", "level": "中", "score": 40.0, "amount": 830000.0, "branch": "B03", "rm": "E018", "age": 54, "kyc": "保守型", "rules": ["I4"], "ai": true, "aiReason": "使用員工裝置的線上下單、臨櫃大額提領次數", "aiPct": 0.991, "aiBonus": 10, "detail": "I4 疑似未授權下單 30 + AI 異常 10 = 40", "parts": [{"rule": "I4", "name": "疑似未授權下單", "w": 30}], "mlp": 0.564, "mlpReason": "使用員工裝置的線上下單 3（+1.00）、年化周轉率 1.84（+0.03）", "findings": [{"rule": "I4", "name": "疑似未授權下單", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-03-28 13:22", "amount": 300000.0, "evidence": "網銀申購 300,000 元，使用的裝置 DV-E018（IP 10.3.0.27）屬於員工 E018，而非客戶本人裝置"}, {"rule": "I4", "name": "疑似未授權下單", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-07-21 16:26", "amount": 330000.0, "evidence": "網銀申購 330,000 元，使用的裝置 DV-E018（IP 10.3.0.27）屬於員工 E018，而非客戶本人裝置"}, {"rule": "I4", "name": "疑似未授權下單", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-10-02 11:00", "amount": 200000.0, "evidence": "網銀申購 200,000 元，使用的裝置 DV-E018（IP 10.3.0.27）屬於員工 E018，而非客戶本人裝置"}], "story": [{"time": "2025-03-28 13:22", "type": "網銀申購", "text": "P02 300,000 元，經辦 —，裝置 DV-E018"}, {"time": "2025-07-21 16:26", "type": "網銀申購", "text": "P02 330,000 元，經辦 —，裝置 DV-E018"}, {"time": "2025-10-02 11:00", "type": "網銀申購", "text": "P02 200,000 元，經辦 —，裝置 DV-E018"}]}, {"id": "C0537", "level": "中", "score": 35.0, "amount": 1190000.0, "branch": "B01", "rm": "E007", "age": 22, "kyc": "保守型", "rules": ["I2"], "ai": true, "aiReason": "超出屬性申購筆數、年化周轉率", "aiPct": 0.9835, "aiBonus": 10, "detail": "I2 商品不適配 25 + AI 異常 10 = 35", "parts": [{"rule": "I2", "name": "商品不適配", "w": 25}], "mlp": 0.997, "mlpReason": "超出屬性申購筆數 2（+0.96）、理專招攬比例 0.6（+0.03）", "findings": [{"rule": "I2", "name": "商品不適配", "principle": "商品或服務適合度原則", "severity": "高", "time": "2025-06-27 15:24", "amount": 500000.0, "evidence": "保守型客戶（可承受 RR2）申購 元大台灣50反1（RR5）500,000 元，理專招攬，未簽超出屬性同意書"}, {"rule": "I2", "name": "商品不適配", "principle": "商品或服務適合度原則", "severity": "高", "time": "2025-07-17 10:20", "amount": 690000.0, "evidence": "保守型客戶（可承受 RR2）申購 元大台灣50反1（RR5）690,000 元，理專招攬，未簽超出屬性同意書"}], "story": [{"time": "2025-06-27 15:24", "type": "臨櫃申購", "text": "P17 500,000 元，經辦 E007，裝置 DV-E007"}, {"time": "2025-07-17 10:20", "type": "臨櫃申購", "text": "P17 690,000 元，經辦 E007，裝置 DV-E007"}]}, {"id": "C0391", "level": "中", "score": 35.0, "amount": 564698.0, "branch": "B01", "rm": "E007", "age": 50, "kyc": "積極型", "rules": ["I1"], "ai": true, "aiReason": "成本權益比、年化周轉率", "aiPct": 0.9945, "aiBonus": 10, "detail": "I1 過度交易 25 + AI 異常 10 = 35", "parts": [{"rule": "I1", "name": "過度交易", "w": 25}], "mlp": 0.998, "mlpReason": "成本權益比 0.316（+0.69）、理專招攬比例 1（+0.50）、高風險商品申購占比 1（+0.25）", "findings": [{"rule": "I1", "name": "過度交易", "principle": "酬金與業績衡平原則", "severity": "高", "time": "2025-12-05 11:27", "amount": 564698.0, "evidence": "全年申購 21 次、金額 37,646,597 元，平均持有市值 1,789,679 元；年化周轉率 21.0、成本權益比 32%（手續費 564,698 元）；100% 的申購由理專招攬"}], "story": []}, {"id": "C0332", "level": "中", "score": 35.0, "amount": 486786.0, "branch": "B01", "rm": "E007", "age": 31, "kyc": "積極型", "rules": ["I1"], "ai": true, "aiReason": "成本權益比、年化周轉率", "aiPct": 0.9935, "aiBonus": 10, "detail": "I1 過度交易 25 + AI 異常 10 = 35", "parts": [{"rule": "I1", "name": "過度交易", "w": 25}], "mlp": 0.966, "mlpReason": "理專招攬比例 1（+0.97）、成本權益比 0.305（+0.96）、高風險商品申購占比 1（+0.94）", "findings": [{"rule": "I1", "name": "過度交易", "principle": "酬金與業績衡平原則", "severity": "高", "time": "2025-12-12 11:33", "amount": 486786.0, "evidence": "全年申購 20 次、金額 32,452,453 元，平均持有市值 1,598,251 元；年化周轉率 20.3、成本權益比 30%（手續費 486,786 元）；100% 的申購由理專招攬"}], "story": []}, {"id": "C0415", "level": "中", "score": 35.0, "amount": 474869.0, "branch": "B01", "rm": "E007", "age": 27, "kyc": "積極型", "rules": ["I1"], "ai": true, "aiReason": "成本權益比、年化周轉率", "aiPct": 0.9965, "aiBonus": 10, "detail": "I1 過度交易 25 + AI 異常 10 = 35", "parts": [{"rule": "I1", "name": "過度交易", "w": 25}], "mlp": 0.965, "mlpReason": "成本權益比 0.318（+0.99）、理專招攬比例 1（+0.94）、高風險商品申購占比 1（+0.93）", "findings": [{"rule": "I1", "name": "過度交易", "principle": "酬金與業績衡平原則", "severity": "高", "time": "2025-12-11 11:59", "amount": 474869.0, "evidence": "全年申購 21 次、金額 31,657,828 元，平均持有市值 1,491,954 元；年化周轉率 21.2、成本權益比 32%（手續費 474,869 元）；100% 的申購由理專招攬"}], "story": []}, {"id": "C0785", "level": "中", "score": 35.0, "amount": 140000.0, "branch": "B01", "rm": "E013", "age": 70, "kyc": "保守型", "rules": ["L2"], "ai": false, "aiReason": "", "aiPct": 0.588, "aiBonus": 0, "detail": "L2 補卡後異常提領 35 = 35", "parts": [{"rule": "L2", "name": "補卡後異常提領", "w": 35}], "mlp": 1.0, "mlpReason": "深夜 ATM 提領次數 7（+1.00）", "findings": [{"rule": "L2", "name": "補卡後異常提領", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-09-19 00:07", "amount": 140000.0, "evidence": "09/15 補發金融卡（經辦 E013，理專），之後 7 天內舊卡提領 7 次、深夜提領 7 次，共 140,000 元；舊卡於 09/21 09:58 才註銷；補卡由理專經手，非一般櫃員作業"}], "story": [{"time": "2025-09-15 11:28", "type": "金融卡補發", "text": "經辦 E013；舊卡 CARD-C0785-1 於 09/21 09:58 註銷"}, {"time": "2025-09-15 12:27", "type": "照會", "text": "金融卡補發：撥打 0927-•••-788，由 T04 執行，結果 確認本人"}, {"time": "2025-09-16 01:33", "type": "ATM現金提領", "text": "20,000 元 ATM-新北-03 CARD-C0785-1"}, {"time": "2025-09-16 23:42", "type": "ATM現金提領", "text": "20,000 元 ATM-桃園-05 CARD-C0785-1"}, {"time": "2025-09-17 01:57", "type": "ATM現金提領", "text": "20,000 元 ATM-桃園-05 CARD-C0785-1"}, {"time": "2025-09-17 23:37", "type": "ATM現金提領", "text": "20,000 元 ATM-新北-06 CARD-C0785-1"}, {"time": "2025-09-18 00:37", "type": "ATM現金提領", "text": "20,000 元 ATM-桃園-04 CARD-C0785-1"}, {"time": "2025-09-18 00:41", "type": "ATM現金提領", "text": "20,000 元 ATM-新北-05 CARD-C0785-1"}, {"time": "2025-09-19 00:07", "type": "ATM現金提領", "text": "20,000 元 ATM-桃園-03 CARD-C0785-1"}]}, {"id": "C1158", "level": "中", "score": 30.0, "amount": 1120000.0, "branch": "B03", "rm": "E018", "age": 54, "kyc": "穩健型", "rules": ["I4"], "ai": false, "aiReason": "", "aiPct": 0.713, "aiBonus": 0, "detail": "I4 疑似未授權下單 30 = 30", "parts": [{"rule": "I4", "name": "疑似未授權下單", "w": 30}], "mlp": 0.978, "mlpReason": "使用員工裝置的線上下單 5（+0.99）", "findings": [{"rule": "I4", "name": "疑似未授權下單", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-03-26 14:11", "amount": 350000.0, "evidence": "網銀申購 350,000 元，使用的裝置 DV-E018（IP 10.3.0.27）屬於員工 E018，而非客戶本人裝置"}, {"rule": "I4", "name": "疑似未授權下單", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-04-02 11:37", "amount": 290000.0, "evidence": "網銀申購 290,000 元，使用的裝置 DV-E018（IP 10.3.0.27）屬於員工 E018，而非客戶本人裝置"}, {"rule": "I4", "name": "疑似未授權下單", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-06-18 12:17", "amount": 140000.0, "evidence": "網銀申購 140,000 元，使用的裝置 DV-E018（IP 10.3.0.27）屬於員工 E018，而非客戶本人裝置"}, {"rule": "I4", "name": "疑似未授權下單", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-07-11 14:14", "amount": 170000.0, "evidence": "網銀申購 170,000 元，使用的裝置 DV-E018（IP 10.3.0.27）屬於員工 E018，而非客戶本人裝置"}, {"rule": "I4", "name": "疑似未授權下單", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-11-27 10:26", "amount": 170000.0, "evidence": "網銀申購 170,000 元，使用的裝置 DV-E018（IP 10.3.0.27）屬於員工 E018，而非客戶本人裝置"}], "story": [{"time": "2025-03-26 14:11", "type": "網銀申購", "text": "P01 350,000 元，經辦 —，裝置 DV-E018"}, {"time": "2025-04-02 11:37", "type": "網銀申購", "text": "P02 290,000 元，經辦 —，裝置 DV-E018"}, {"time": "2025-06-18 12:17", "type": "網銀申購", "text": "P02 140,000 元，經辦 —，裝置 DV-E018"}, {"time": "2025-07-11 14:14", "type": "網銀申購", "text": "P01 170,000 元，經辦 —，裝置 DV-E018"}, {"time": "2025-11-27 10:26", "type": "網銀申購", "text": "P01 170,000 元，經辦 —，裝置 DV-E018"}]}, {"id": "C0290", "level": "中", "score": 30.0, "amount": 464313.0, "branch": "B03", "rm": "E018", "age": 49, "kyc": "保守型", "rules": ["I4"], "ai": false, "aiReason": "", "aiPct": 0.8055, "aiBonus": 0, "detail": "I4 疑似未授權下單 30 = 30", "parts": [{"rule": "I4", "name": "疑似未授權下單", "w": 30}], "mlp": 0.994, "mlpReason": "使用員工裝置的線上下單 4（+1.00）", "findings": [{"rule": "I4", "name": "疑似未授權下單", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-07-17 16:31", "amount": 31419.0, "evidence": "網銀贖回 31,419 元，使用的裝置 DV-E018（IP 10.3.0.27）屬於員工 E018，而非客戶本人裝置"}, {"rule": "I4", "name": "疑似未授權下單", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-08-15 14:51", "amount": 230000.0, "evidence": "網銀申購 230,000 元，使用的裝置 DV-E018（IP 10.3.0.27）屬於員工 E018，而非客戶本人裝置"}, {"rule": "I4", "name": "疑似未授權下單", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-11-07 12:00", "amount": 67013.0, "evidence": "網銀贖回 67,013 元，使用的裝置 DV-E018（IP 10.3.0.27）屬於員工 E018，而非客戶本人裝置"}, {"rule": "I4", "name": "疑似未授權下單", "principle": "注意與忠實義務原則", "severity": "高", "time": "2025-12-04 11:29", "amount": 135881.0, "evidence": "網銀贖回 135,881 元，使用的裝置 DV-E018（IP 10.3.0.27）屬於員工 E018，而非客戶本人裝置"}], "story": [{"time": "2025-07-17 16:31", "type": "網銀贖回", "text": "P02 31,419 元，經辦 —，裝置 DV-E018"}, {"time": "2025-08-15 14:51", "type": "網銀申購", "text": "P02 230,000 元，經辦 —，裝置 DV-E018"}, {"time": "2025-11-07 12:00", "type": "網銀贖回", "text": "P02 67,013 元，經辦 —，裝置 DV-E018"}, {"time": "2025-12-04 11:29", "type": "網銀贖回", "text": "P02 135,881 元，經辦 —，裝置 DV-E018"}]}, {"id": "C0344", "level": "中", "score": 25.0, "amount": 1040000.0, "branch": "B01", "rm": "E007", "age": 31, "kyc": "保守型", "rules": ["I2"], "ai": false, "aiReason": "", "aiPct": 0.97, "aiBonus": 0, "detail": "I2 商品不適配 25 = 25", "parts": [{"rule": "I2", "name": "商品不適配", "w": 25}], "mlp": 1.0, "mlpReason": "超出屬性申購筆數 2（+0.03）", "findings": [{"rule": "I2", "name": "商品不適配", "principle": "商品或服務適合度原則", "severity": "高", "time": "2025-08-08 10:48", "amount": 560000.0, "evidence": "保守型客戶（可承受 RR2）申購 元大台灣50反1（RR5）560,000 元，理專招攬，未簽超出屬性同意書"}, {"rule": "I2", "name": "商品不適配", "principle": "商品或服務適合度原則", "severity": "高", "time": "2025-10-27 11:07", "amount": 480000.0, "evidence": "保守型客戶（可承受 RR2）申購 元大台灣50反1（RR5）480,000 元，理專招攬，未簽超出屬性同意書"}], "story": [{"time": "2025-08-08 10:48", "type": "臨櫃申購", "text": "P17 560,000 元，經辦 E007，裝置 DV-E007"}, {"time": "2025-10-27 11:07", "type": "臨櫃申購", "text": "P17 480,000 元，經辦 E007，裝置 DV-E007"}]}, {"id": "C0420", "level": "中", "score": 25.0, "amount": 930000.0, "branch": "B01", "rm": "E007", "age": 34, "kyc": "保守型", "rules": ["I2"], "ai": false, "aiReason": "", "aiPct": 0.939, "aiBonus": 0, "detail": "I2 商品不適配 25 = 25", "parts": [{"rule": "I2", "name": "商品不適配", "w": 25}], "mlp": 1.0, "mlpReason": "超出屬性申購筆數 2（+0.28）、理專招攬比例 0.8（+0.02）", "findings": [{"rule": "I2", "name": "商品不適配", "principle": "商品或服務適合度原則", "severity": "高", "time": "2025-03-27 13:19", "amount": 410000.0, "evidence": "保守型客戶（可承受 RR2）申購 元大台灣50反1（RR5）410,000 元，理專招攬，未簽超出屬性同意書"}, {"rule": "I2", "name": "商品不適配", "principle": "商品或服務適合度原則", "severity": "高", "time": "2025-07-31 10:56", "amount": 520000.0, "evidence": "保守型客戶（可承受 RR2）申購 統一FANG+（RR5）520,000 元，理專招攬，未簽超出屬性同意書"}], "story": [{"time": "2025-03-27 13:19", "type": "臨櫃申購", "text": "P17 410,000 元，經辦 E007，裝置 DV-E007"}, {"time": "2025-07-31 10:56", "type": "臨櫃申購", "text": "P14 520,000 元，經辦 E007，裝置 DV-E007"}]}, {"id": "C0354", "level": "中", "score": 25.0, "amount": 670000.0, "branch": "B01", "rm": "E007", "age": 34, "kyc": "保守型", "rules": ["I2"], "ai": false, "aiReason": "", "aiPct": 0.9515, "aiBonus": 0, "detail": "I2 商品不適配 25 = 25", "parts": [{"rule": "I2", "name": "商品不適配", "w": 25}], "mlp": 1.0, "mlpReason": "", "findings": [{"rule": "I2", "name": "商品不適配", "principle": "商品或服務適合度原則", "severity": "高", "time": "2025-06-13 11:57", "amount": 470000.0, "evidence": "保守型客戶（可承受 RR2）申購 元大台灣50反1（RR5）470,000 元，理專招攬，未簽超出屬性同意書"}, {"rule": "I2", "name": "商品不適配", "principle": "商品或服務適合度原則", "severity": "高", "time": "2025-08-21 12:06", "amount": 200000.0, "evidence": "保守型客戶（可承受 RR2）申購 元大台灣50正2（RR5）200,000 元，理專招攬，未簽超出屬性同意書"}], "story": [{"time": "2025-06-13 11:57", "type": "臨櫃申購", "text": "P17 470,000 元，經辦 E007，裝置 DV-E007"}, {"time": "2025-08-21 12:06", "type": "臨櫃申購", "text": "P16 200,000 元，經辦 E007，裝置 DV-E007"}]}, {"id": "C0199", "level": "低", "score": 15.0, "amount": 600000.0, "branch": "B03", "rm": "E018", "age": 74, "kyc": "穩健型", "rules": ["I3"], "ai": false, "aiReason": "", "aiPct": 0.8945, "aiBonus": 0, "detail": "I3 高齡集中申購 15 = 15", "parts": [{"rule": "I3", "name": "高齡集中申購", "w": 15}], "mlp": 0.764, "mlpReason": "高風險商品申購占比 0.6（+0.97）、理專招攬比例 0.6（+0.92）、年化周轉率 1.48（+0.43）", "findings": [{"rule": "I3", "name": "高齡集中申購", "principle": "友善服務原則", "severity": "中", "time": "2025-08-08 10:19", "amount": 600000.0, "evidence": "74 歲客戶在 30 天內經理專招攬申購 RR4 以上商品 3 筆、600,000 元，為申購前存款餘額 653,380 元的 92%；其中 3 筆有簽超出屬性同意書，形式合規但仍應確認是否符合客戶需求；建議加強關懷確認（非限制高齡者投資）"}], "story": [{"time": "2025-07-31 13:27", "type": "臨櫃申購", "text": "P04 425,000 元，經辦 E018，裝置 DV-E018"}, {"time": "2025-08-05 10:35", "type": "臨櫃申購", "text": "P10 154,000 元，經辦 E018，裝置 DV-E018"}, {"time": "2025-08-08 10:19", "type": "臨櫃申購", "text": "P13 21,000 元，經辦 E018，裝置 DV-E018"}]}, {"id": "C1762", "level": "低", "score": 15.0, "amount": 600000.0, "branch": "B03", "rm": "E018", "age": 75, "kyc": "穩健型", "rules": ["I3"], "ai": false, "aiReason": "", "aiPct": 0.8515, "aiBonus": 0, "detail": "I3 高齡集中申購 15 = 15", "parts": [{"rule": "I3", "name": "高齡集中申購", "w": 15}], "mlp": 0.692, "mlpReason": "理專招攬比例 1（+0.96）、高風險商品申購占比 0.429（+0.95）、年齡 75（+0.63）", "findings": [{"rule": "I3", "name": "高齡集中申購", "principle": "友善服務原則", "severity": "中", "time": "2025-06-02 15:02", "amount": 600000.0, "evidence": "75 歲客戶在 30 天內經理專招攬申購 RR4 以上商品 3 筆、600,000 元，為申購前存款餘額 664,871 元的 90%；其中 3 筆有簽超出屬性同意書，形式合規但仍應確認是否符合客戶需求；建議加強關懷確認（非限制高齡者投資）"}], "story": [{"time": "2025-05-22 15:05", "type": "臨櫃申購", "text": "P07 79,000 元，經辦 E018，裝置 DV-E018"}, {"time": "2025-05-26 11:20", "type": "臨櫃申購", "text": "P05 372,000 元，經辦 E018，裝置 DV-E018"}, {"time": "2025-06-02 15:02", "type": "臨櫃申購", "text": "P14 149,000 元，經辦 E018，裝置 DV-E018"}]}, {"id": "C0228", "level": "低", "score": 15.0, "amount": 599000.0, "branch": "B03", "rm": "E018", "age": 73, "kyc": "穩健型", "rules": ["I3"], "ai": false, "aiReason": "", "aiPct": 0.897, "aiBonus": 0, "detail": "I3 高齡集中申購 15 = 15", "parts": [{"rule": "I3", "name": "高齡集中申購", "w": 15}], "mlp": 0.913, "mlpReason": "理專招攬比例 1（+0.97）、高風險商品申購占比 0.5（+0.95）、年齡 73（+0.28）", "findings": [{"rule": "I3", "name": "高齡集中申購", "principle": "友善服務原則", "severity": "中", "time": "2025-11-06 13:22", "amount": 599000.0, "evidence": "73 歲客戶在 30 天內經理專招攬申購 RR4 以上商品 3 筆、599,000 元，為申購前存款餘額 612,663 元的 98%；其中 3 筆有簽超出屬性同意書，形式合規但仍應確認是否符合客戶需求；建議加強關懷確認（非限制高齡者投資）"}], "story": [{"time": "2025-10-29 14:35", "type": "臨櫃申購", "text": "P17 71,000 元，經辦 E018，裝置 DV-E018"}, {"time": "2025-11-04 10:03", "type": "臨櫃申購", "text": "P12 320,000 元，經辦 E018，裝置 DV-E018"}, {"time": "2025-11-06 13:22", "type": "臨櫃申購", "text": "P14 208,000 元，經辦 E018，裝置 DV-E018"}]}, {"id": "C0734", "level": "低", "score": 15.0, "amount": 162000.0, "branch": "B03", "rm": "E015", "age": 80, "kyc": "積極型", "rules": ["I3"], "ai": false, "aiReason": "", "aiPct": 0.807, "aiBonus": 0, "detail": "I3 高齡集中申購 15 = 15", "parts": [{"rule": "I3", "name": "高齡集中申購", "w": 15}], "mlp": 0.094, "mlpReason": "高風險商品申購占比 0.8（+0.04）、年齡 80（+0.04）、理專招攬比例 0.8（+0.04）", "findings": [{"rule": "I3", "name": "高齡集中申購", "principle": "友善服務原則", "severity": "中", "time": "2025-08-05 09:55", "amount": 162000.0, "evidence": "80 歲客戶在 30 天內經理專招攬申購 RR4 以上商品 2 筆、162,000 元，為申購前存款餘額 174,430 元的 93%；建議加強關懷確認（非限制高齡者投資）"}], "story": [{"time": "2025-07-31 12:41", "type": "臨櫃申購", "text": "P04 83,000 元，經辦 E015，裝置 DV-E015"}, {"time": "2025-08-05 09:55", "type": "臨櫃申購", "text": "P11 79,000 元，經辦 E015，裝置 DV-E015"}]}, {"id": "C0006", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B01", "rm": "E016", "age": 20, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "成本權益比、年化周轉率", "aiPct": 0.993, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.002, "mlpReason": "", "findings": [], "story": []}, {"id": "C0072", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B02", "rm": "E014", "age": 27, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "電話變更次數、高風險商品申購占比", "aiPct": 0.9845, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.001, "mlpReason": "", "findings": [], "story": []}, {"id": "C0358", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B02", "rm": "E011", "age": 23, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "成本權益比、年化周轉率", "aiPct": 0.998, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.0, "mlpReason": "", "findings": [], "story": []}, {"id": "C0473", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B01", "rm": "E016", "age": 27, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "高風險商品申購占比、年化周轉率", "aiPct": 0.9855, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.001, "mlpReason": "", "findings": [], "story": []}, {"id": "C0514", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B01", "rm": "E019", "age": 50, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "成本權益比、年化周轉率", "aiPct": 0.995, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.128, "mlpReason": "", "findings": [], "story": []}, {"id": "C0527", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B03", "rm": "E003", "age": 51, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "成本權益比、年化周轉率", "aiPct": 0.9975, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.548, "mlpReason": "", "findings": [], "story": []}, {"id": "C0647", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B03", "rm": "E018", "age": 43, "kyc": "穩健型", "rules": [], "ai": true, "aiReason": "電話變更次數、臨櫃大額提領次數", "aiPct": 0.99, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.012, "mlpReason": "", "findings": [], "story": []}, {"id": "C0866", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B01", "rm": "E010", "age": 32, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "成本權益比、年化周轉率", "aiPct": 0.997, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.307, "mlpReason": "", "findings": [], "story": []}, {"id": "C0891", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B02", "rm": "E002", "age": 22, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "成本權益比、年化周轉率", "aiPct": 0.9955, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.067, "mlpReason": "", "findings": [], "story": []}, {"id": "C0945", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B01", "rm": "E013", "age": 45, "kyc": "保守型", "rules": [], "ai": true, "aiReason": "電話變更次數、臨櫃大額提領次數", "aiPct": 0.98, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.296, "mlpReason": "", "findings": [], "story": []}, {"id": "C0993", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B02", "rm": "E002", "age": 57, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "成本權益比、年化周轉率", "aiPct": 0.996, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.058, "mlpReason": "", "findings": [], "story": []}, {"id": "C1015", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B02", "rm": "E014", "age": 32, "kyc": "穩健型", "rules": [], "ai": true, "aiReason": "電話變更次數、臨櫃大額提領次數", "aiPct": 0.983, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.007, "mlpReason": "", "findings": [], "story": []}, {"id": "C1083", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B01", "rm": "E019", "age": 55, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "成本權益比、年化周轉率", "aiPct": 0.999, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.284, "mlpReason": "", "findings": [], "story": []}, {"id": "C1179", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B02", "rm": "E005", "age": 33, "kyc": "穩健型", "rules": [], "ai": true, "aiReason": "電話變更次數、臨櫃大額提領次數", "aiPct": 0.987, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.019, "mlpReason": "", "findings": [], "story": []}, {"id": "C1193", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B02", "rm": "E002", "age": 23, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "電話變更次數、臨櫃大額提領次數", "aiPct": 0.994, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.001, "mlpReason": "", "findings": [], "story": []}, {"id": "C1278", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B02", "rm": "E020", "age": 26, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "臨櫃大額提領次數、高風險商品申購占比", "aiPct": 0.9865, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.0, "mlpReason": "", "findings": [], "story": []}, {"id": "C1373", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B02", "rm": "E017", "age": 33, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "臨櫃大額提領次數", "aiPct": 0.981, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.0, "mlpReason": "", "findings": [], "story": []}, {"id": "C1665", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B03", "rm": "E018", "age": 24, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "成本權益比、年化周轉率", "aiPct": 1.0, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.064, "mlpReason": "", "findings": [], "story": []}, {"id": "C1727", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B03", "rm": "E015", "age": 49, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "電話變更次數、高風險商品申購占比", "aiPct": 0.9925, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.017, "mlpReason": "", "findings": [], "story": []}, {"id": "C1798", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B01", "rm": "E016", "age": 50, "kyc": "積極型", "rules": [], "ai": true, "aiReason": "臨櫃大額提領次數", "aiPct": 0.9805, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.002, "mlpReason": "", "findings": [], "story": []}, {"id": "C1845", "level": "低", "score": 10.0, "amount": 0.0, "branch": "B02", "rm": "E008", "age": 34, "kyc": "穩健型", "rules": [], "ai": true, "aiReason": "電話變更次數、臨櫃大額提領次數", "aiPct": 0.9885, "aiBonus": 10, "detail": "AI 異常 10 = 10", "parts": [], "mlp": 0.086, "mlpReason": "", "findings": [], "story": []}], "incidents": [{"bank": "012", "account": "414796094054", "start": "2025-10-21 09:35", "end": "2025-10-21 12:16", "customers": 120, "count": 120, "amount": 10610000.0, "noAuth": 1.0, "times": ["2025-10-21 09:35", "2025-10-21 09:36", "2025-10-21 09:37", "2025-10-21 09:37", "2025-10-21 09:37", "2025-10-21 09:37", "2025-10-21 09:38", "2025-10-21 09:39", "2025-10-21 09:39", "2025-10-21 09:40", "2025-10-21 09:44", "2025-10-21 09:45", "2025-10-21 09:47", "2025-10-21 09:48", "2025-10-21 09:48", "2025-10-21 09:49", "2025-10-21 09:51", "2025-10-21 09:54", "2025-10-21 09:54", "2025-10-21 09:55", "2025-10-21 10:00", "2025-10-21 10:00", "2025-10-21 10:01", "2025-10-21 10:02", "2025-10-21 10:03", "2025-10-21 10:05", "2025-10-21 10:06", "2025-10-21 10:09", "2025-10-21 10:10", "2025-10-21 10:10", "2025-10-21 10:19", "2025-10-21 10:21", "2025-10-21 10:22", "2025-10-21 10:22", "2025-10-21 10:24", "2025-10-21 10:25", "2025-10-21 10:26", "2025-10-21 10:26", "2025-10-21 10:27", "2025-10-21 10:29", "2025-10-21 10:30", "2025-10-21 10:31", "2025-10-21 10:33", "2025-10-21 10:33", "2025-10-21 10:34", "2025-10-21 10:36", "2025-10-21 10:36", "2025-10-21 10:37", "2025-10-21 10:38", "2025-10-21 10:38", "2025-10-21 10:40", "2025-10-21 10:41", "2025-10-21 10:42", "2025-10-21 10:46", "2025-10-21 10:47", "2025-10-21 10:48", "2025-10-21 10:48", "2025-10-21 10:50", "2025-10-21 10:52", "2025-10-21 10:52", "2025-10-21 10:52", "2025-10-21 10:53", "2025-10-21 10:53", "2025-10-21 10:54", "2025-10-21 10:56", "2025-10-21 10:58", "2025-10-21 10:58", "2025-10-21 11:02", "2025-10-21 11:02", "2025-10-21 11:02", "2025-10-21 11:06", "2025-10-21 11:08", "2025-10-21 11:08", "2025-10-21 11:09", "2025-10-21 11:13", "2025-10-21 11:16", "2025-10-21 11:18", "2025-10-21 11:19", "2025-10-21 11:20", "2025-10-21 11:26", "2025-10-21 11:30", "2025-10-21 11:32", "2025-10-21 11:32", "2025-10-21 11:39", "2025-10-21 11:39", "2025-10-21 11:40", "2025-10-21 11:40", "2025-10-21 11:41", "2025-10-21 11:41", "2025-10-21 11:41", "2025-10-21 11:43", "2025-10-21 11:45", "2025-10-21 11:46", "2025-10-21 11:46", "2025-10-21 11:48", "2025-10-21 11:49", "2025-10-21 11:50", "2025-10-21 11:53", "2025-10-21 11:55", "2025-10-21 11:56", "2025-10-21 11:59", "2025-10-21 11:59", "2025-10-21 11:59", "2025-10-21 12:00", "2025-10-21 12:01", "2025-10-21 12:01", "2025-10-21 12:03", "2025-10-21 12:03", "2025-10-21 12:05", "2025-10-21 12:08", "2025-10-21 12:08", "2025-10-21 12:11", "2025-10-21 12:12", "2025-10-21 12:12", "2025-10-21 12:12", "2025-10-21 12:13", "2025-10-21 12:13", "2025-10-21 12:16", "2025-10-21 12:16", "2025-10-21 12:16"], "amounts": [100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 50000.0, 50000.0, 100000.0, 100000.0, 100000.0, 100000.0, 50000.0, 100000.0, 30000.0, 100000.0, 100000.0, 80000.0, 100000.0, 100000.0, 30000.0, 100000.0, 30000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 50000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 30000.0, 80000.0, 30000.0, 100000.0, 100000.0, 100000.0, 80000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 30000.0, 100000.0, 50000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 30000.0, 100000.0, 100000.0, 80000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 30000.0, 30000.0, 50000.0, 100000.0, 50000.0, 100000.0, 50000.0, 100000.0, 100000.0, 100000.0, 100000.0, 30000.0, 100000.0, 30000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 50000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 100000.0, 80000.0, 100000.0, 100000.0, 30000.0, 100000.0, 100000.0, 100000.0], "evidence": "10/21 09:35～12:16 共 120 位客戶轉帳到同一帳戶 012-414796094054（首次出現於 10/21），其中 100% 沒有登入紀錄或未經驗證；本筆 100,000 元"}], "model": {"n": 1880, "positives": 16, "folds": 4, "repeats": 3, "compare": [{"模型": "邏輯斯迴歸", "偵測率": 0.938, "準確度": 0.333, "F1": 0.492, "ROC-AUC": 0.956, "PR-AUC": 0.79, "前20名命中": 12, "標示人數": 45}, {"模型": "決策樹", "偵測率": 0.562, "準確度": 0.047, "F1": 0.087, "ROC-AUC": 0.839, "PR-AUC": 0.148, "前20名命中": 5, "標示人數": 191}, {"模型": "隨機森林", "偵測率": 0.25, "準確度": 1.0, "F1": 0.4, "ROC-AUC": 0.983, "PR-AUC": 0.601, "前20名命中": 9, "標示人數": 4}, {"模型": "神經網路（多層感知器）", "偵測率": 0.938, "準確度": 0.882, "F1": 0.909, "ROC-AUC": 0.976, "PR-AUC": 0.922, "前20名命中": 15, "標示人數": 17}], "features": [{"代號": "turnover", "變數": "年化周轉率", "來源資料表": "基金申購紀錄、期初持有部位、基金每日價格", "計算方式": "全年申購金額 ÷ 平均持有市值"}, {"代號": "cost_equity", "變數": "成本權益比", "來源資料表": "基金申購紀錄、期初持有部位、基金每日價格", "計算方式": "全年手續費 ÷ 平均持有市值"}, {"代號": "solicited_ratio", "變數": "理專招攬比例", "來源資料表": "基金申購紀錄", "計算方式": "申購中由理專招攬的比例"}, {"代號": "unsuitable_buys", "變數": "超出屬性申購筆數", "來源資料表": "基金申購紀錄、商品風險等級、客戶基本資料與KYC", "計算方式": "商品風險等級高於 KYC 上限且無同意書的申購筆數"}, {"代號": "high_risk_share", "變數": "高風險商品申購占比", "來源資料表": "基金申購紀錄、商品風險等級", "計算方式": "申購中風險等級RR4以上（高風險）商品的比例"}, {"代號": "emp_device_orders", "變數": "使用員工裝置的線上下單", "來源資料表": "基金申購紀錄、網銀與App登入裝置", "計算方式": "網銀或 App 下單但裝置屬於員工的筆數"}, {"代號": "atm_night", "變數": "深夜 ATM 提領次數", "來源資料表": "存提款與轉帳交易", "計算方式": "22 時至 6 時的 ATM 提領次數"}, {"代號": "atm_max_day", "變數": "單日最高 ATM 提領金額", "來源資料表": "存提款與轉帳交易", "計算方式": "同一天 ATM 提領金額合計的最大值"}, {"代號": "phone_changes", "變數": "電話變更次數", "來源資料表": "聯絡資料變更紀錄", "計算方式": "全年電話變更次數"}, {"代號": "big_branch_wd", "變數": "臨櫃大額提領次數", "來源資料表": "存提款與轉帳交易", "計算方式": "臨櫃單筆 20 萬元以上的現金提領次數"}, {"代號": "age", "變數": "年齡", "來源資料表": "客戶基本資料與KYC", "計算方式": "客戶年齡"}, {"代號": "kyc_max_rr", "變數": "KYC 可承受風險等級", "來源資料表": "客戶基本資料與KYC", "計算方式": "客戶風險屬性對應的最高商品等級（1～5）"}], "importance": [{"變數": "高風險商品申購占比", "隨機森林": 0.0211, "神經網路（多層感知器）": 0.3535, "邏輯斯迴歸": 0.5189}, {"變數": "深夜 ATM 提領次數", "隨機森林": 0.0, "神經網路（多層感知器）": 0.2419, "邏輯斯迴歸": 0.1173}, {"變數": "使用員工裝置的線上下單", "隨機森林": 0.0, "神經網路（多層感知器）": 0.2229, "邏輯斯迴歸": 0.2824}, {"變數": "超出屬性申購筆數", "隨機森林": 0.0, "神經網路（多層感知器）": 0.1772, "邏輯斯迴歸": 0.1112}, {"變數": "KYC 可承受風險等級", "隨機森林": 0.0389, "神經網路（多層感知器）": 0.1751, "邏輯斯迴歸": 0.4908}, {"變數": "理專招攬比例", "隨機森林": 0.1287, "神經網路（多層感知器）": 0.1575, "邏輯斯迴歸": 0.1942}, {"變數": "成本權益比", "隨機森林": 0.04, "神經網路（多層感知器）": 0.1012, "邏輯斯迴歸": 0.0053}, {"變數": "電話變更次數", "隨機森林": 0.0, "神經網路（多層感知器）": 0.0642, "邏輯斯迴歸": 0.0452}, {"變數": "年齡", "隨機森林": 0.0, "神經網路（多層感知器）": 0.0579, "邏輯斯迴歸": 0.0549}, {"變數": "臨櫃大額提領次數", "隨機森林": 0.0, "神經網路（多層感知器）": 0.038, "邏輯斯迴歸": -0.0114}, {"變數": "年化周轉率", "隨機森林": 0.0145, "神經網路（多層感知器）": 0.0183, "邏輯斯迴歸": 0.2096}, {"變數": "單日最高 ATM 提領金額", "隨機森林": 0.0, "神經網路（多層感知器）": 0.0129, "邏輯斯迴歸": -0.003}], "lrCoef": [{"變數": "KYC 可承受風險等級", "係數": -4.299, "勝算比（增加 1 個標準差）": 0.014}, {"變數": "高風險商品申購占比", "係數": 3.705, "勝算比（增加 1 個標準差）": 40.653}, {"變數": "理專招攬比例", "係數": 2.468, "勝算比（增加 1 個標準差）": 11.804}, {"變數": "年齡", "係數": 1.745, "勝算比（增加 1 個標準差）": 5.727}, {"變數": "電話變更次數", "係數": 1.541, "勝算比（增加 1 個標準差）": 4.67}, {"變數": "年化周轉率", "係數": 1.315, "勝算比（增加 1 個標準差）": 3.725}, {"變數": "使用員工裝置的線上下單", "係數": 0.712, "勝算比（增加 1 個標準差）": 2.037}, {"變數": "臨櫃大額提領次數", "係數": 0.503, "勝算比（增加 1 個標準差）": 1.653}, {"變數": "深夜 ATM 提領次數", "係數": 0.372, "勝算比（增加 1 個標準差）": 1.451}, {"變數": "超出屬性申購筆數", "係數": 0.364, "勝算比（增加 1 個標準差）": 1.438}, {"變數": "單日最高 ATM 提領金額", "係數": 0.141, "勝算比（增加 1 個標準差）": 1.151}, {"變數": "成本權益比", "係數": -0.06, "勝算比（增加 1 個標準差）": 0.942}], "dtRules": "|--- 年化周轉率 <= 0.51\n|   |--- class: 0\n|--- 年化周轉率 >  0.51\n|   |--- 成本權益比 <= 0.01\n|   |   |--- 理專招攬比例 <= 0.59\n|   |   |   |--- class: 1\n|   |   |--- 理專招攬比例 >  0.59\n|   |   |   |--- class: 0\n|   |--- 成本權益比 >  0.01\n|   |   |--- 理專招攬比例 <= 0.10\n|   |   |   |--- class: 0\n|   |   |--- 理專招攬比例 >  0.10\n|   |   |   |--- class: 1\n", "pcaVar": [0.557, 0.169], "pcaTop": {"PC1 相關係數": [{"name": "年化周轉率", "r": 0.654}, {"name": "理專招攬比例", "r": 0.53}, {"name": "高風險商品申購占比", "r": 0.47}], "PC2 相關係數": [{"name": "KYC 可承受風險等級", "r": 0.774}, {"name": "高風險商品申購占比", "r": 0.522}, {"name": "年齡", "r": -0.466}]}, "points": [{"id": "C0078", "x": 12.141, "y": 0.522, "pos": 1}, {"id": "C0104", "x": 6.531, "y": -2.802, "pos": 1}, {"id": "C0199", "x": 9.128, "y": -1.038, "pos": 1}, {"id": "C0228", "x": 9.58, "y": -1.021, "pos": 1}, {"id": "C0290", "x": 6.872, "y": -2.648, "pos": 1}, {"id": "C0332", "x": 13.319, "y": 3.339, "pos": 1}, {"id": "C0344", "x": 15.57, "y": 2.548, "pos": 1}, {"id": "C0354", "x": 16.778, "y": 3.268, "pos": 1}, {"id": "C0391", "x": 14.491, "y": 2.648, "pos": 1}, {"id": "C0415", "x": 13.08, "y": 2.877, "pos": 1}, {"id": "C0420", "x": 14.357, "y": 1.826, "pos": 1}, {"id": "C0495", "x": 4.946, "y": -3.049, "pos": 1}, {"id": "C0537", "x": 14.715, "y": 2.039, "pos": 1}, {"id": "C0785", "x": 12.261, "y": 0.507, "pos": 1}, {"id": "C1158", "x": 6.685, "y": -2.758, "pos": 1}, {"id": "C1762", "x": 8.837, "y": -1.417, "pos": 1}, {"id": "C0434", "x": 2.424, "y": -1.158, "pos": 0}, {"id": "C0725", "x": -2.204, "y": 1.316, "pos": 0}, {"id": "C0380", "x": -2.272, "y": 2.219, "pos": 0}, {"id": "C1153", "x": 1.093, "y": 2.577, "pos": 0}, {"id": "C1476", "x": 0.362, "y": -0.653, "pos": 0}, {"id": "C1813", "x": -1.332, "y": -0.652, "pos": 0}, {"id": "C0257", "x": -1.352, "y": 0.417, "pos": 0}, {"id": "C1685", "x": -1.889, "y": -0.257, "pos": 0}, {"id": "C1192", "x": 4.115, "y": -0.979, "pos": 0}, {"id": "C1840", "x": -1.803, "y": 1.508, "pos": 0}, {"id": "C0108", "x": -1.372, "y": 0.774, "pos": 0}, {"id": "C0643", "x": 0.885, "y": -0.964, "pos": 0}, {"id": "C0872", "x": 0.08, "y": 1.578, "pos": 0}, {"id": "C0699", "x": -0.277, "y": 0.817, "pos": 0}, {"id": "C0966", "x": 2.595, "y": -1.245, "pos": 0}, {"id": "C1337", "x": 2.864, "y": 0.19, "pos": 0}, {"id": "C1171", "x": 5.418, "y": 1.682, "pos": 0}, {"id": "C1345", "x": -0.555, "y": -0.772, "pos": 0}, {"id": "C0049", "x": -1.118, "y": -0.36, "pos": 0}, {"id": "C1076", "x": -0.761, "y": -0.522, "pos": 0}, {"id": "C0735", "x": 4.416, "y": 2.027, "pos": 0}, {"id": "C0206", "x": -1.492, "y": -0.785, "pos": 0}, {"id": "C0348", "x": -1.732, "y": -0.575, "pos": 0}, {"id": "C1174", "x": -0.862, "y": -0.386, "pos": 0}, {"id": "C1330", "x": -1.596, "y": 1.433, "pos": 0}, {"id": "C1219", "x": -0.454, "y": -0.532, "pos": 0}, {"id": "C0301", "x": -1.478, "y": 0.86, "pos": 0}, {"id": "C1958", "x": 4.73, "y": 0.123, "pos": 0}, {"id": "C1450", "x": 2.766, "y": -0.214, "pos": 0}, {"id": "C0918", "x": -2.132, "y": 2.085, "pos": 0}, {"id": "C1343", "x": -0.834, "y": 1.604, "pos": 0}, {"id": "C1621", "x": -2.295, "y": -0.181, "pos": 0}, {"id": "C1704", "x": -1.447, "y": 0.484, "pos": 0}, {"id": "C1207", "x": -0.943, "y": -0.647, "pos": 0}, {"id": "C0092", "x": 2.933, "y": -0.83, "pos": 0}, {"id": "C0051", "x": -1.838, "y": 1.885, "pos": 0}, {"id": "C1453", "x": -1.343, "y": 0.414, "pos": 0}, {"id": "C1553", "x": 1.677, "y": 2.64, "pos": 0}, {"id": "C1346", "x": -0.944, "y": -0.161, "pos": 0}, {"id": "C1316", "x": -0.848, "y": 0.023, "pos": 0}, {"id": "C1549", "x": -0.666, "y": -0.628, "pos": 0}, {"id": "C1354", "x": -1.215, "y": 0.258, "pos": 0}, {"id": "C0661", "x": -0.169, "y": -0.417, "pos": 0}, {"id": "C0979", "x": -1.704, "y": -0.667, "pos": 0}, {"id": "C1623", "x": -1.007, "y": 0.477, "pos": 0}, {"id": "C1584", "x": -0.067, "y": 2.242, "pos": 0}, {"id": "C0359", "x": -0.775, "y": 0.115, "pos": 0}, {"id": "C1130", "x": -0.395, "y": -1.005, "pos": 0}, {"id": "C0736", "x": -0.322, "y": -1.093, "pos": 0}, {"id": "C1327", "x": 0.183, "y": -1.085, "pos": 0}, {"id": "C1077", "x": -0.43, "y": -0.456, "pos": 0}, {"id": "C1209", "x": -0.713, "y": -1.086, "pos": 0}, {"id": "C1598", "x": -0.646, "y": -0.932, "pos": 0}, {"id": "C1555", "x": 1.079, "y": -0.897, "pos": 0}, {"id": "C1756", "x": 5.023, "y": 2.48, "pos": 0}, {"id": "C1348", "x": 1.029, "y": -1.423, "pos": 0}, {"id": "C0767", "x": -0.502, "y": -0.101, "pos": 0}, {"id": "C0805", "x": -1.631, "y": 0.005, "pos": 0}, {"id": "C0762", "x": -0.633, "y": -0.706, "pos": 0}, {"id": "C0302", "x": 4.001, "y": -1.072, "pos": 0}, {"id": "C0392", "x": -0.468, "y": -1.026, "pos": 0}, {"id": "C0358", "x": 5.268, "y": 5.411, "pos": 0}, {"id": "C1187", "x": -1.293, "y": 1.095, "pos": 0}, {"id": "C0646", "x": 3.687, "y": -0.568, "pos": 0}, {"id": "C1516", "x": 3.014, "y": 1.134, "pos": 0}, {"id": "C0114", "x": -0.979, "y": -0.064, "pos": 0}, {"id": "C1270", "x": 2.562, "y": -0.596, "pos": 0}, {"id": "C1160", "x": -0.607, "y": -0.731, "pos": 0}, {"id": "C0530", "x": -0.581, "y": -0.303, "pos": 0}, {"id": "C1582", "x": -2.308, "y": -0.105, "pos": 0}, {"id": "C1194", "x": 1.501, "y": 1.299, "pos": 0}, {"id": "C1987", "x": -0.603, "y": -0.501, "pos": 0}, {"id": "C0117", "x": 4.792, "y": -0.899, "pos": 0}, {"id": "C0413", "x": -2.083, "y": 1.889, "pos": 0}, {"id": "C0143", "x": -2.863, "y": 0.315, "pos": 0}, {"id": "C0449", "x": 0.144, "y": -1.173, "pos": 0}, {"id": "C1902", "x": -1.395, "y": 0.087, "pos": 0}, {"id": "C0169", "x": -1.88, "y": 2.653, "pos": 0}, {"id": "C1878", "x": -2.574, "y": 0.144, "pos": 0}, {"id": "C0877", "x": 0.069, "y": -0.089, "pos": 0}, {"id": "C1324", "x": -0.485, "y": -0.999, "pos": 0}, {"id": "C1713", "x": 4.262, "y": -1.088, "pos": 0}, {"id": "C1569", "x": -0.939, "y": -0.329, "pos": 0}, {"id": "C0574", "x": -1.433, "y": 1.372, "pos": 0}, {"id": "C1222", "x": -0.895, "y": -1.251, "pos": 0}, {"id": "C0370", "x": -1.597, "y": -0.702, "pos": 0}, {"id": "C0494", "x": -0.015, "y": -1.435, "pos": 0}, {"id": "C1477", "x": -2.007, "y": 1.746, "pos": 0}, {"id": "C0399", "x": -0.876, "y": -0.013, "pos": 0}, {"id": "C0202", "x": -1.572, "y": 1.541, "pos": 0}, {"id": "C0788", "x": -0.573, "y": -0.487, "pos": 0}, {"id": "C0403", "x": 0.632, "y": -1.061, "pos": 0}, {"id": "C0318", "x": 4.089, "y": 1.75, "pos": 0}, {"id": "C0522", "x": 1.365, "y": -0.692, "pos": 0}, {"id": "C1480", "x": -0.916, "y": -0.37, "pos": 0}, {"id": "C1543", "x": -0.962, "y": -0.07, "pos": 0}, {"id": "C1622", "x": -1.313, "y": -0.906, "pos": 0}, {"id": "C0246", "x": -1.109, "y": 0.938, "pos": 0}, {"id": "C0866", "x": 3.947, "y": 1.316, "pos": 0}, {"id": "C0799", "x": 0.324, "y": 1.983, "pos": 0}, {"id": "C1156", "x": 4.449, "y": -0.495, "pos": 0}, {"id": "C0796", "x": -0.914, "y": 0.656, "pos": 0}, {"id": "C0890", "x": -0.985, "y": 0.772, "pos": 0}, {"id": "C1820", "x": -1.623, "y": 0.578, "pos": 0}, {"id": "C1361", "x": -0.513, "y": -0.868, "pos": 0}, {"id": "C1208", "x": -1.252, "y": -1.033, "pos": 0}, {"id": "C1530", "x": 0.586, "y": -1.432, "pos": 0}, {"id": "C0583", "x": -0.918, "y": 0.279, "pos": 0}, {"id": "C1272", "x": -1.482, "y": 0.838, "pos": 0}, {"id": "C0704", "x": -0.694, "y": -0.023, "pos": 0}, {"id": "C0126", "x": -0.582, "y": -0.731, "pos": 0}, {"id": "C0687", "x": -1.397, "y": 0.815, "pos": 0}, {"id": "C1115", "x": 4.155, "y": 0.09, "pos": 0}, {"id": "C1663", "x": -0.84, "y": -0.494, "pos": 0}, {"id": "C1559", "x": -0.988, "y": 0.372, "pos": 0}, {"id": "C1401", "x": -0.753, "y": -0.916, "pos": 0}, {"id": "C0448", "x": -0.611, "y": 1.697, "pos": 0}, {"id": "C0080", "x": -0.383, "y": -0.927, "pos": 0}, {"id": "C1086", "x": 0.092, "y": -1.412, "pos": 0}, {"id": "C0294", "x": -2.59, "y": 2.424, "pos": 0}, {"id": "C0900", "x": 2.398, "y": -1.012, "pos": 0}, {"id": "C1362", "x": -0.953, "y": -0.909, "pos": 0}, {"id": "C0469", "x": 1.78, "y": -0.841, "pos": 0}, {"id": "C0331", "x": -1.476, "y": -0.851, "pos": 0}, {"id": "C1427", "x": 4.722, "y": 0.738, "pos": 0}, {"id": "C1961", "x": -0.506, "y": -0.382, "pos": 0}, {"id": "C0204", "x": 5.6, "y": 1.882, "pos": 0}, {"id": "C1323", "x": -0.739, "y": -0.008, "pos": 0}, {"id": "C0325", "x": -0.948, "y": 0.131, "pos": 0}, {"id": "C0377", "x": -1.151, "y": 0.184, "pos": 0}, {"id": "C0949", "x": -0.636, "y": -0.68, "pos": 0}, {"id": "C0558", "x": 2.223, "y": 2.31, "pos": 0}, {"id": "C1994", "x": -0.305, "y": -0.283, "pos": 0}, {"id": "C0572", "x": -1.068, "y": 1.318, "pos": 0}, {"id": "C0216", "x": -1.214, "y": 0.984, "pos": 0}, {"id": "C1366", "x": -0.94, "y": -0.438, "pos": 0}, {"id": "C0422", "x": -2.108, "y": 1.854, "pos": 0}, {"id": "C0038", "x": -1.522, "y": -0.029, "pos": 0}, {"id": "C0808", "x": -0.974, "y": 0.581, "pos": 0}, {"id": "C0721", "x": -0.704, "y": -0.832, "pos": 0}, {"id": "C1920", "x": -0.22, "y": -0.186, "pos": 0}, {"id": "C0197", "x": -1.826, "y": -0.451, "pos": 0}, {"id": "C1941", "x": 1.29, "y": -0.768, "pos": 0}, {"id": "C1113", "x": -1.08, "y": 0.062, "pos": 0}, {"id": "C1894", "x": -0.876, "y": -1.009, "pos": 0}, {"id": "C0957", "x": -0.662, "y": -0.633, "pos": 0}, {"id": "C0868", "x": -0.961, "y": 0.22, "pos": 0}, {"id": "C0713", "x": 0.231, "y": 1.314, "pos": 0}, {"id": "C1672", "x": -0.893, "y": -1.21, "pos": 0}, {"id": "C0009", "x": -0.388, "y": -1.054, "pos": 0}, {"id": "C1625", "x": 0.575, "y": -1.262, "pos": 0}, {"id": "C1170", "x": -0.082, "y": -0.433, "pos": 0}, {"id": "C0683", "x": -3.192, "y": 0.55, "pos": 0}, {"id": "C1216", "x": -1.213, "y": 0.792, "pos": 0}, {"id": "C0190", "x": -0.896, "y": -1.143, "pos": 0}, {"id": "C1251", "x": -1.21, "y": 0.257, "pos": 0}, {"id": "C0397", "x": -1.118, "y": 0.1, "pos": 0}, {"id": "C1754", "x": -1.236, "y": -1.051, "pos": 0}, {"id": "C1269", "x": 0.131, "y": 1.452, "pos": 0}, {"id": "C0637", "x": -0.813, "y": -0.032, "pos": 0}, {"id": "C0063", "x": -0.361, "y": 0.103, "pos": 0}, {"id": "C0440", "x": -0.439, "y": -0.795, "pos": 0}, {"id": "C1831", "x": -1.046, "y": -0.442, "pos": 0}, {"id": "C0943", "x": -1.417, "y": 0.002, "pos": 0}, {"id": "C1898", "x": 3.831, "y": -0.945, "pos": 0}, {"id": "C1121", "x": -1.903, "y": 1.758, "pos": 0}, {"id": "C0284", "x": -0.499, "y": -0.61, "pos": 0}, {"id": "C1018", "x": -0.558, "y": -0.09, "pos": 0}, {"id": "C0578", "x": -1.758, "y": -0.513, "pos": 0}, {"id": "C1033", "x": 2.133, "y": 2.459, "pos": 0}, {"id": "C0769", "x": -2.516, "y": 1.545, "pos": 0}, {"id": "C0132", "x": 0.508, "y": 0.258, "pos": 0}, {"id": "C1177", "x": 2.227, "y": -0.841, "pos": 0}, {"id": "C1560", "x": -1.759, "y": 2.543, "pos": 0}, {"id": "C0825", "x": -0.898, "y": 0.626, "pos": 0}, {"id": "C0103", "x": 3.358, "y": -0.732, "pos": 0}, {"id": "C0953", "x": -0.696, "y": -0.709, "pos": 0}, {"id": "C0418", "x": 0.109, "y": -0.469, "pos": 0}, {"id": "C1461", "x": 2.285, "y": -0.464, "pos": 0}, {"id": "C1875", "x": 1.578, "y": 2.144, "pos": 0}, {"id": "C0166", "x": 2.702, "y": -1.221, "pos": 0}, {"id": "C1667", "x": -0.202, "y": -0.025, "pos": 0}, {"id": "C0745", "x": -0.682, "y": -1.129, "pos": 0}, {"id": "C0313", "x": 4.013, "y": -0.299, "pos": 0}, {"id": "C1554", "x": -0.608, "y": -0.705, "pos": 0}, {"id": "C0612", "x": -0.68, "y": -0.878, "pos": 0}, {"id": "C1607", "x": -0.552, "y": -0.962, "pos": 0}, {"id": "C0323", "x": -1.283, "y": 0.394, "pos": 0}, {"id": "C1048", "x": 1.892, "y": 1.895, "pos": 0}, {"id": "C0787", "x": -0.42, "y": -0.161, "pos": 0}, {"id": "C1136", "x": -1.615, "y": -0.739, "pos": 0}, {"id": "C1063", "x": -0.829, "y": -0.428, "pos": 0}, {"id": "C0186", "x": -0.629, "y": 0.29, "pos": 0}, {"id": "C1662", "x": -0.741, "y": -0.489, "pos": 0}, {"id": "C1221", "x": 0.275, "y": -1.041, "pos": 0}, {"id": "C0087", "x": -2.483, "y": 2.336, "pos": 0}, {"id": "C0871", "x": -2.014, "y": 2.066, "pos": 0}, {"id": "C1390", "x": 1.304, "y": -1.275, "pos": 0}, {"id": "C0406", "x": 1.251, "y": 1.533, "pos": 0}, {"id": "C0703", "x": 3.041, "y": 0.073, "pos": 0}, {"id": "C1045", "x": -0.582, "y": -0.8, "pos": 0}, {"id": "C1674", "x": -0.802, "y": -0.328, "pos": 0}, {"id": "C1943", "x": 0.433, "y": -0.65, "pos": 0}, {"id": "C1863", "x": -1.449, "y": 0.812, "pos": 0}, {"id": "C1350", "x": -1.052, "y": -1.067, "pos": 0}, {"id": "C0280", "x": 3.458, "y": 2.389, "pos": 0}, {"id": "C1982", "x": -0.922, "y": 1.851, "pos": 0}, {"id": "C0889", "x": -0.398, "y": -1.141, "pos": 0}, {"id": "C0874", "x": 0.163, "y": -1.351, "pos": 0}, {"id": "C1200", "x": 1.504, "y": 1.407, "pos": 0}, {"id": "C0594", "x": -0.409, "y": -0.435, "pos": 0}, {"id": "C1459", "x": 1.612, "y": -1.441, "pos": 0}, {"id": "C1182", "x": -0.873, "y": -0.329, "pos": 0}, {"id": "C1385", "x": -1.802, "y": -0.517, "pos": 0}, {"id": "C1975", "x": -0.381, "y": -0.985, "pos": 0}, {"id": "C0139", "x": -1.185, "y": 1.153, "pos": 0}, {"id": "C1372", "x": -1.708, "y": 1.971, "pos": 0}, {"id": "C1527", "x": -0.646, "y": -0.242, "pos": 0}, {"id": "C0274", "x": -0.588, "y": -0.833, "pos": 0}, {"id": "C1972", "x": 3.55, "y": 1.124, "pos": 0}, {"id": "C0417", "x": -1.772, "y": -0.48, "pos": 0}, {"id": "C0096", "x": 5.873, "y": -1.062, "pos": 0}, {"id": "C0853", "x": -0.147, "y": -1.431, "pos": 0}, {"id": "C0885", "x": -0.585, "y": -0.94, "pos": 0}, {"id": "C0461", "x": 1.841, "y": 0.509, "pos": 0}, {"id": "C0322", "x": -1.519, "y": 1.686, "pos": 0}, {"id": "C1315", "x": -0.689, "y": -0.727, "pos": 0}, {"id": "C0584", "x": 2.181, "y": 1.833, "pos": 0}, {"id": "C1206", "x": 2.068, "y": 0.025, "pos": 0}, {"id": "C1734", "x": -0.135, "y": -0.615, "pos": 0}, {"id": "C1236", "x": 4.081, "y": 1.239, "pos": 0}, {"id": "C1905", "x": -0.545, "y": -0.851, "pos": 0}, {"id": "C1828", "x": 5.74, "y": 2.291, "pos": 0}, {"id": "C0056", "x": 2.7, "y": -1.018, "pos": 0}, {"id": "C1467", "x": -0.727, "y": -0.527, "pos": 0}, {"id": "C0012", "x": -1.131, "y": 1.255, "pos": 0}, {"id": "C1183", "x": 1.094, "y": -1.144, "pos": 0}, {"id": "C0991", "x": -0.414, "y": -0.794, "pos": 0}, {"id": "C0620", "x": 1.538, "y": -1.178, "pos": 0}, {"id": "C1892", "x": -1.93, "y": 1.807, "pos": 0}, {"id": "C1701", "x": 4.416, "y": 1.97, "pos": 0}, {"id": "C0985", "x": -0.906, "y": -0.938, "pos": 0}, {"id": "C0352", "x": 1.715, "y": -0.606, "pos": 0}, {"id": "C1832", "x": -0.662, "y": -0.475, "pos": 0}, {"id": "C0306", "x": -1.135, "y": 0.179, "pos": 0}, {"id": "C1988", "x": 3.738, "y": 0.295, "pos": 0}, {"id": "C0113", "x": -0.006, "y": -0.788, "pos": 0}, {"id": "C0628", "x": -1.806, "y": 0.816, "pos": 0}, {"id": "C0242", "x": 0.611, "y": 1.494, "pos": 0}, {"id": "C1503", "x": -0.573, "y": -0.703, "pos": 0}, {"id": "C0238", "x": -0.991, "y": -1.142, "pos": 0}, {"id": "C0069", "x": -2.328, "y": -0.14, "pos": 0}, {"id": "C1469", "x": 2.894, "y": 2.747, "pos": 0}, {"id": "C1691", "x": -0.286, "y": -0.121, "pos": 0}, {"id": "C1707", "x": -1.637, "y": 1.611, "pos": 0}, {"id": "C0059", "x": 1.211, "y": -1.198, "pos": 0}, {"id": "C0176", "x": 3.976, "y": 3.438, "pos": 0}, {"id": "C1234", "x": -0.468, "y": -0.537, "pos": 0}, {"id": "C1834", "x": -0.847, "y": 0.333, "pos": 0}, {"id": "C1733", "x": -1.704, "y": 1.383, "pos": 0}, {"id": "C0285", "x": -0.605, "y": -0.09, "pos": 0}, {"id": "C0893", "x": -0.636, "y": -0.509, "pos": 0}, {"id": "C1319", "x": -0.299, "y": 2.065, "pos": 0}, {"id": "C0759", "x": -0.647, "y": 1.491, "pos": 0}, {"id": "C1624", "x": 0.829, "y": -1.611, "pos": 0}, {"id": "C0004", "x": -1.051, "y": 0.005, "pos": 0}, {"id": "C1392", "x": -1.765, "y": 0.93, "pos": 0}, {"id": "C1071", "x": -1.548, "y": 1.537, "pos": 0}, {"id": "C1057", "x": -0.778, "y": 1.665, "pos": 0}, {"id": "C1860", "x": -1.094, "y": 0.24, "pos": 0}, {"id": "C1250", "x": -0.187, "y": -0.686, "pos": 0}, {"id": "C0899", "x": -0.715, "y": 0.02, "pos": 0}, {"id": "C0264", "x": 1.323, "y": -1.092, "pos": 0}, {"id": "C0863", "x": -0.779, "y": 0.647, "pos": 0}, {"id": "C1255", "x": -1.132, "y": -1.002, "pos": 0}, {"id": "C0763", "x": 3.916, "y": -0.928, "pos": 0}, {"id": "C1712", "x": 1.442, "y": -1.216, "pos": 0}, {"id": "C0465", "x": 4.918, "y": 1.078, "pos": 0}, {"id": "C1561", "x": 1.988, "y": 0.653, "pos": 0}, {"id": "C1742", "x": -0.51, "y": 0.227, "pos": 0}, {"id": "C1028", "x": -1.059, "y": -0.038, "pos": 0}, {"id": "C1000", "x": -1.602, "y": 1.667, "pos": 0}, {"id": "C0775", "x": 1.66, "y": -1.714, "pos": 0}, {"id": "C0471", "x": 2.192, "y": -0.901, "pos": 0}, {"id": "C1976", "x": -0.793, "y": 0.434, "pos": 0}, {"id": "C1334", "x": -0.002, "y": -1.024, "pos": 0}, {"id": "C1965", "x": -0.619, "y": -0.734, "pos": 0}, {"id": "C1695", "x": -0.909, "y": -1.236, "pos": 0}, {"id": "C0146", "x": 6.163, "y": 1.266, "pos": 0}, {"id": "C0963", "x": 0.119, "y": -1.199, "pos": 0}, {"id": "C0992", "x": -0.665, "y": -0.049, "pos": 0}, {"id": "C1064", "x": -2.421, "y": 0.964, "pos": 0}, {"id": "C1946", "x": -1.091, "y": 0.781, "pos": 0}, {"id": "C1806", "x": -0.439, "y": -0.328, "pos": 0}, {"id": "C1304", "x": -1.442, "y": -0.88, "pos": 0}, {"id": "C0456", "x": 0.65, "y": -0.71, "pos": 0}, {"id": "C1858", "x": -0.239, "y": -0.509, "pos": 0}, {"id": "C0792", "x": 0.526, "y": 1.043, "pos": 0}, {"id": "C1575", "x": -0.8, "y": -1.137, "pos": 0}, {"id": "C0607", "x": 1.47, "y": -0.156, "pos": 0}]}, "branches": {"B01": "中正分行", "B02": "西屯分行", "B03": "苓雅分行"}, "byBranch": {"cols": ["交易授權", "治理與通報", "資產保護", "銷售行為"], "rows": [["B01", 0, 2, 3, 7], ["B03", 3, 0, 0, 4]]}, "byRm": [{"rm": "E007", "n": 7, "findings": 11, "amount": 5356353.0, "rules": "I1、I2"}, {"rm": "E018", "n": 6, "findings": 15, "amount": 4213313.0, "rules": "I3、I4"}, {"rm": "E013", "n": 3, "findings": 6, "amount": 700000.0, "rules": "G1、L2、L4"}, {"rm": "E015", "n": 1, "findings": 1, "amount": 162000.0, "rules": "I3"}]};
+const $ = s => document.querySelector(s);
+const fmt = n => Math.round(n).toLocaleString("zh-TW");
+const money = n => n >= 1e4 ? (n / 1e4).toLocaleString("zh-TW", {maximumFractionDigits: 1}) + " 萬" : fmt(n);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const ruleName = id => (D.rules.find(r => r.id === id) || {}).name || id;
+const tip = $("#tip");
+function showTip(e, html){ tip.innerHTML = html; tip.style.opacity = 1; moveTip(e); }
+function moveTip(e){ const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+function hideTip(){ tip.style.opacity = 0; }
+
+/* ---------- 分頁 ---------- */
+function go(tab){
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  document.querySelectorAll("main section").forEach(s => s.hidden = s.id !== tab);
+  scrollTo({top: 0});
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.tab));
+
+/* ---------- 總覽 ---------- */
+$("#asof").textContent = "稽核基準日 " + D.meta.asOf;
+const tiles = [
+  ["檢查客戶", fmt(D.meta.customers), `交易 ${fmt(D.meta.transactions)} 筆、下單 ${fmt(D.meta.orders)} 筆，100% 全查`],
+  ["需覆核客戶", fmt(D.meta.reviewCustomers), "內部控制相關的異常"],
+  ["涉及金額", money(D.meta.internalAmount) + " 元", "內部控制相關異常的合計"],
+  ["外部事件", D.meta.incidents + " 起", `影響 ${fmt(D.meta.incidentCustomers)} 位客戶`],
+];
+$("#tiles").innerHTML = tiles.map(([k, v, n]) => `<div class="card tile"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
+
+$("#kpis").innerHTML = D.kpis.map((k, i) => {
+  const status = k.rate < 0.95 ? `<span class="chip crit">⚠ 需改善</span>`
+    : k.miss > 0 ? `<span class="chip serious">! 未落實 ${fmt(k.miss)} 筆</span>` : `<span class="chip ok">✓ 全部落實</span>`;
+  return `<div class="kpi-row" tabindex="0" data-i="${i}">
+    <div><div class="p">${esc(k.principle)}</div><div class="c">${esc(k.control)}</div></div>
+    <div class="track"><div class="fill" style="width:${(k.rate * 100).toFixed(2)}%"></div></div>
+    <div class="rate">${(k.rate * 100).toFixed(1)}%</div>
+    <div class="chipcell">${status}</div></div>`;
+}).join("");
+document.querySelectorAll(".kpi-row").forEach(el => {
+  const k = D.kpis[+el.dataset.i];
+  el.onmouseenter = e => showTip(e, `${esc(k.control)}<br>檢查 ${fmt(k.n)} 筆｜符合 ${fmt(k.ok)} 筆｜未落實 <b>${fmt(k.miss)}</b> 筆`);
+  el.onmousemove = moveTip; el.onmouseleave = hideTip;
+  const open = () => { hideTip(); if (k.rules.includes("E2")) { go("incident"); return; } resetFilters(); state.rule = k.rules[0] || ""; $("#fRule").value = state.rule; renderList(); go("list"); };
+  el.onclick = open; el.onkeydown = e => { if (e.key === "Enter") open(); };
+});
+
+const bb = D.byBranch;
+$("#branch").innerHTML = bb.rows.length ? `<table><thead><tr><th>分行</th>${bb.cols.map(c => `<th class="num">${esc(c)}</th>`).join("")}</tr></thead>
+  <tbody>${bb.rows.map(r => `<tr><td>${esc(D.branches[r[0]] || r[0])}</td>${r.slice(1).map(v => `<td class="num">${v}</td>`).join("")}</tr>`).join("")}</tbody></table>` : `<div class="empty">沒有異常</div>`;
+$("#rm").innerHTML = D.byRm.length ? `<table><thead><tr><th>理專</th><th class="num">客戶數</th><th class="num">異常筆數</th><th class="num">涉及金額</th><th>規則</th></tr></thead>
+  <tbody>${D.byRm.map(r => `<tr class="click" data-rm="${r.rm}"><td>${r.rm}</td><td class="num">${r.n}</td><td class="num">${r.findings}</td><td class="num">${money(r.amount)}</td><td>${r.rules.split("、").map(x => `<span class="rb">${x}</span>`).join("")}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">沒有資料</div>`;
+document.querySelectorAll("#rm tr.click").forEach(tr => tr.onclick = () => { resetFilters(); state.q = tr.dataset.rm; $("#fq").value = state.q; renderList(); go("list"); });
+
+/* ---------- 分數組成 ---------- */
+function sbar(c){
+  const segs = c.parts.map(p => `<span style="width:${p.w}%" title="${p.rule} ${esc(p.name)}：${p.w} 分">${p.rule} ${p.w}</span>`);
+  if (c.aiBonus) segs.push(`<span class="ai" style="width:${c.aiBonus}%" title="AI 異常加分">AI ${c.aiBonus}</span>`);
+  return `<div class="sbar" role="img" aria-label="${esc(c.detail)}">${segs.join("")}</div>`;
+}
+$("#formula").innerHTML = `<b>風險分數</b> ＝ 命中規則的權重加總 ＋ AI 異常加分 ${D.meta.aiBonus}（行為最不尋常的前 ${D.meta.aiTop}%）<br>
+  ≥ ${D.meta.high} 分為<span class="chip 高" style="margin:0 4px">高風險</span>，≥ ${D.meta.medium} 分為<span class="chip 中" style="margin:0 4px">中風險</span>；同一規則命中多筆只計一次。`;
+const wmax = Math.max(...D.rules.map(r => r.weight));
+$("#weights").innerHTML = [...D.rules].sort((a, b) => b.weight - a.weight).map(r => `<div class="wrow">
+  <div><b>${r.id}</b> ${esc(r.name)}</div>
+  <div><div class="wbar"><i style="width:${r.weight / wmax * 60}%"></i><b>${r.weight}</b></div><div class="note">${esc(r.weight_reason)}</div></div></div>`).join("");
+const topCust = D.customers.filter(c => c.rules.length).slice(0, 8);
+$("#topList").innerHTML = topCust.map(c => `<div class="toprow" data-id="${c.id}"><div><b>${c.id}</b><div><span class="chip ${c.level}">${c.level}</span></div></div>
+  <div style="font-size:22px;font-weight:700;text-align:right">${c.score}</div><div>${sbar(c)}<div class="sdetail">${esc(c.detail.split(" = ")[0])}</div></div></div>`).join("");
+document.querySelectorAll(".toprow").forEach(el => el.onclick = () => { showCase(el.dataset.id); go("case"); });
+
+/* ---------- 需覆核客戶 ---------- */
+const state = {lvl: new Set(["高", "中", "低"]), rule: "", branch: "", ai: false, q: ""};
+$("#lvl").innerHTML = ["高", "中", "低"].map(l => `<button aria-pressed="true" data-l="${l}">${l}風險</button>`).join("");
+document.querySelectorAll("#lvl button").forEach(b => b.onclick = () => {
+  const l = b.dataset.l; state.lvl.has(l) ? state.lvl.delete(l) : state.lvl.add(l);
+  b.setAttribute("aria-pressed", state.lvl.has(l)); renderList();
+});
+D.rules.filter(r => r.id !== "E2").forEach(r => $("#fRule").insertAdjacentHTML("beforeend", `<option value="${r.id}">${r.id} ${esc(r.name)}</option>`));
+Object.entries(D.branches).forEach(([k, v]) => $("#fBranch").insertAdjacentHTML("beforeend", `<option value="${k}">${esc(v)}</option>`));
+$("#fRule").onchange = e => { state.rule = e.target.value; renderList(); };
+$("#fBranch").onchange = e => { state.branch = e.target.value; renderList(); };
+$("#fAi").onchange = e => { state.ai = e.target.checked; renderList(); };
+$("#fq").oninput = e => { state.q = e.target.value.trim().toUpperCase(); renderList(); };
+
+function resetFilters(){
+  state.lvl = new Set(["高", "中", "低"]); state.rule = ""; state.branch = ""; state.ai = false; state.q = "";
+  document.querySelectorAll("#lvl button").forEach(b => b.setAttribute("aria-pressed", "true"));
+  $("#fRule").value = ""; $("#fBranch").value = ""; $("#fAi").checked = false; $("#fq").value = "";
+}
+function renderList(){
+  const rows = D.customers.filter(c =>
+    (c.rules.length || state.ai) && (state.lvl.has(c.level) || (!c.rules.length && state.ai)) &&
+    (!state.rule || c.rules.includes(state.rule)) && (!state.branch || c.branch === state.branch) &&
+    (!state.q || c.id.includes(state.q) || (c.rm || "").includes(state.q)));
+  $("#count").textContent = `共 ${rows.length} 位`;
+  $("#rows").innerHTML = rows.length ? rows.map(c => `<tr class="click" data-id="${c.id}">
+    <td><b>${c.id}</b></td><td>${c.rules.length ? `<span class="chip ${c.level}">${c.level}</span>` : ""} ${c.ai ? `<span class="chip ai">AI</span>` : ""}</td>
+    <td class="num"><b>${c.score}</b></td><td>${sbar(c)}<div class="sdetail">${esc(c.detail)}${!c.rules.length && c.aiReason ? "｜" + esc(c.aiReason) : ""}</div></td>
+    <td class="num">${c.amount ? money(c.amount) : "—"}</td>
+    <td>${esc(D.branches[c.branch] || c.branch)}</td><td>${c.rm || "—"}</td><td class="num">${c.mlp == null ? "—" : (c.mlp * 100).toFixed(0) + "%"}</td></tr>`).join("")
+    : `<tr><td colspan="8" class="empty">沒有符合條件的客戶</td></tr>`;
+  document.querySelectorAll("#rows tr.click").forEach(tr => tr.onclick = () => { showCase(tr.dataset.id); go("case"); });
+}
+
+/* ---------- 個案證據 ---------- */
+const caseList = D.customers.filter(c => c.rules.length);
+$("#caseSel").innerHTML = caseList.map(c => `<option value="${c.id}">${c.id}｜${c.level}風險｜${c.rules.map(ruleName).join("、")}</option>`).join("");
+$("#caseSel").onchange = e => showCase(e.target.value);
+const HOT = /深夜|ATM|提領|補發|照會|網銀|App|查核/;
+function showCase(id){
+  const c = D.customers.find(x => x.id === id); if (!c) return;
+  $("#caseSel").value = id;
+  const hot = t => /ATM現金提領/.test(t.type) && (+t.time.slice(11, 13) >= 22 || +t.time.slice(11, 13) < 6);
+  $("#caseBody").innerHTML = `
+  <div class="card"><div class="case-head">
+    <span class="id">${c.id}</span><span class="chip ${c.level}">${c.level}風險｜${c.score} 分</span>${c.ai ? `<span class="chip ai">AI 提示：${esc(c.aiReason)}</span>` : ""}
+    <span class="spacer"></span>
+    <div class="meta"><span>年齡 ${c.age}</span><span>KYC ${esc(c.kyc)}</span><span>分行 ${esc(D.branches[c.branch] || c.branch)}</span><span>理專 ${c.rm || "—"}</span><span>涉及金額 ${c.amount ? fmt(c.amount) + " 元" : "—"}</span></div>
+  </div>
+  <div class="grid two" style="margin-top:14px;gap:20px">
+    <div><div class="note">風險分數怎麼來</div>${sbar(c)}<div class="sdetail" style="font-size:14px;color:var(--text)">${esc(c.detail)}</div></div>
+    <div><div class="note">神經網路模型（交叉驗證機率）</div><div style="font-size:22px;font-weight:700">${c.mlp == null ? "—" : (c.mlp * 100).toFixed(0) + "%"}</div><div class="sdetail">${c.mlpReason ? "主要原因：" + esc(c.mlpReason) : ""}</div></div>
+  </div></div>
+  <div class="grid two" style="margin-top:16px">
+    <div class="card"><h2>判定說明</h2><p class="sub">每筆異常對應的規則、公平待客原則與證據。</p>
+      ${c.findings.map(f => `<div class="ev ${f.severity}"><div class="h"><span class="chip ${f.severity}">${f.severity}</span><b>${f.rule} ${esc(f.name)}</b><span class="rb">${esc(f.principle)}</span><span class="note">${f.time}</span></div>${esc(f.evidence)}</div>`).join("")}
+    </div>
+    <div class="card"><h2>證據時間軸</h2><p class="sub">電話變更、補卡、照會、可疑交易與查核發現，依時間排列；紅點為深夜提領。</p>
+      ${c.story.length ? `<ul class="tl">${c.story.map(s => `<li class="${hot(s) ? "hot" : ""}"><div class="t">${s.time}</div><div class="y">${esc(s.type)}</div><div>${esc(s.text)}</div></li>`).join("")}</ul>` : `<div class="empty">沒有可呈現的事件</div>`}
+    </div>
+  </div>`;
+}
+
+/* ---------- 外部事件 ---------- */
+function renderIncident(){
+  if (!D.incidents.length){ $("#incBody").innerHTML = `<div class="card empty">沒有偵測到多對一集中轉出事件</div>`; return; }
+  $("#incBody").innerHTML = D.incidents.map((x, i) => `
+    <h2>外部事件 ${i + 1}：多對一集中轉出</h2>
+    <p class="sub">${esc(x.evidence.split("；本筆")[0])}。客戶是受害者，不列入人員或分行的內控彙總。</p>
+    <div class="grid tiles">
+      <div class="card tile"><div class="k">發生時間</div><div class="v" style="font-size:22px">${x.start.slice(5, 16)}</div><div class="n">至 ${x.end.slice(11)}</div></div>
+      <div class="card tile"><div class="k">受影響客戶</div><div class="v">${fmt(x.customers)}</div><div class="n">${fmt(x.count)} 筆轉帳</div></div>
+      <div class="card tile"><div class="k">涉及金額</div><div class="v">${money(x.amount)} 元</div><div class="n">受款 ${esc(x.bank)}-${esc(x.account)}</div></div>
+      <div class="card tile"><div class="k">無登入或未驗證</div><div class="v">${(x.noAuth * 100).toFixed(0)}%</div><div class="n">對應交易驗證控制失效</div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>每 10 分鐘轉帳筆數</h2><p class="sub">滑鼠移到長條上可看筆數與金額。</p><div id="hist${i}"></div></div>`).join("");
+  D.incidents.forEach((x, i) => drawHist(x, $("#hist" + i)));
+}
+function drawHist(x, el){
+  const t = x.times.map(s => new Date(s.replace(" ", "T")));
+  const t0 = new Date(t[0]); t0.setMinutes(Math.floor(t0.getMinutes() / 10) * 10, 0, 0);
+  const t1 = new Date(t[t.length - 1]);
+  const n = Math.floor((t1 - t0) / 6e5) + 1;
+  const bins = Array.from({length: n}, (_, k) => ({start: new Date(+t0 + k * 6e5), c: 0, a: 0}));
+  t.forEach((d, j) => { const k = Math.floor((d - t0) / 6e5); bins[k].c++; bins[k].a += x.amounts[j]; });
+  const W = 960, H = 260, L = 40, R = 12, T = 12, B = 32, max = Math.max(...bins.map(b => b.c));
+  const step = Math.ceil(max / 4), top = step * 4, bw = (W - L - R) / n;
+  const y = v => T + (H - T - B) * (1 - v / top);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="每 10 分鐘轉帳筆數">`;
+  for (let v = 0; v <= top; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  bins.forEach((b, k) => {
+    const x0 = L + k * bw + 1, h = y(0) - y(b.c);
+    if (b.c) s += `<path class="bar" data-k="${k}" d="M${x0},${y(0)} v${-(h - 4)} q0,-4 4,-4 h${bw - 10} q4,0 4,4 v${h - 4} z" fill="var(--accent)"/>`;
+    s += `<rect class="hit" data-k="${k}" x="${L + k * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="transparent"/>`;
+    if (k % 2 === 0) s += `<text x="${x0 + bw / 2 - 1}" y="${H - 10}" text-anchor="middle">${b.start.toTimeString().slice(0, 5)}</text>`;
+  });
+  el.innerHTML = s + `</svg>`;
+  el.querySelectorAll(".hit").forEach(r => {
+    const b = bins[+r.dataset.k];
+    r.onmouseenter = e => showTip(e, `${b.start.toTimeString().slice(0, 5)} 起 10 分鐘<br>${b.c} 筆、${fmt(b.a)} 元`);
+    r.onmousemove = moveTip; r.onmouseleave = hideTip;
+  });
+}
+
+/* ---------- AI 模型 ---------- */
+function renderModel(){
+  const M = D.model;
+  if (!M){ $("#modelBody").innerHTML = `<div class="card empty">尚未執行模型比較（筆記本 02 第 11 節）</div>`; return; }
+  const best = M.compare.reduce((a, b) => (b.F1 > a.F1 ? b : a));
+  const how = {"邏輯斯迴歸": "係數與勝算比", "決策樹": "規則可直接閱讀", "隨機森林": "排列重要度", "神經網路（多層感知器）": "排列重要度＋主成分分析＋個別原因"};
+  const topK = Object.keys(M.compare[0]).find(k => k.startsWith("前"));
+  const pct = v => (v * 100).toFixed(1) + "%";
+  const pv = M.pcaVar.map(v => (v * 100).toFixed(1) + "%");
+  const pcTxt = pc => M.pcaTop[pc].map(x => `${esc(x.name)}（${x.r > 0 ? "正" : "負"}相關 ${Math.abs(x.r).toFixed(2)}）`).join("、");
+  $("#modelBody").innerHTML = `
+  <h2>AI 模型：哪一種最能找出內部挪用？</h2>
+  <p class="sub">以 ${fmt(M.n)} 位客戶（外部盜轉受害者交給規則 E2）、${M.positives} 位已確認案例訓練；${M.folds} 折交叉驗證重複 ${M.repeats} 次，每位客戶的機率都來自「沒看過他」的模型。</p>
+  <div class="card" style="padding:0;overflow:auto"><table>
+    <thead><tr><th>模型</th><th class="num">偵測率</th><th class="num">精確率</th><th class="num">F1</th><th class="num">ROC-AUC</th><th class="num">PR-AUC</th><th class="num">${esc(topK)}</th><th class="num">標示人數</th><th>怎麼解釋</th></tr></thead>
+    <tbody>${M.compare.map(r => `<tr><td><b>${esc(r["模型"])}</b> ${r === best ? `<span class="chip ok">✓ 最佳</span>` : ""}</td>
+      <td class="num">${pct(r["偵測率"])}</td><td class="num">${pct(r["準確度"])}</td><td class="num"><b>${r.F1.toFixed(2)}</b></td>
+      <td class="num">${r["ROC-AUC"].toFixed(3)}</td><td class="num">${r["PR-AUC"].toFixed(3)}</td><td class="num">${r[topK]} / ${M.positives}</td>
+      <td class="num">${r["標示人數"]}</td><td>${how[r["模型"]] || ""}</td></tr>`).join("")}</tbody></table></div>
+  <p class="note" style="margin-top:8px">偵測率＝已確認案例中被模型標出的比例；精確率＝被標出的客戶中真的是案例的比例；F1 兼顧兩者。傳統模型各有短處：決策樹精確率低、隨機森林漏抓多、邏輯斯迴歸誤報多；神經網路兩者兼顧，再用下方方法解釋。</p>
+  <div class="grid two" style="margin-top:16px">
+    <div class="card"><h2>哪些變數最重要（神經網路）</h2><p class="sub">排列重要度：把某個變數打亂後，模型表現下降越多代表越重要。</p><div id="impChart"></div></div>
+    <div class="card"><h2>邏輯斯迴歸係數</h2><p class="sub">勝算比＞1 代表該變數增加 1 個標準差，成為案例的勝算變大。</p>
+      <table><thead><tr><th>變數</th><th class="num">係數</th><th class="num">勝算比</th></tr></thead>
+      <tbody>${M.lrCoef.slice(0, 8).map(r => `<tr><td>${esc(r["變數"])}</td><td class="num">${r["係數"].toFixed(2)}</td><td class="num">${r["勝算比（增加 1 個標準差）"].toFixed(2)}</td></tr>`).join("")}</tbody></table></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h2>神經網路在想什麼：隱藏層的主成分分析</h2>
+    <p class="sub">把神經網路最後一層隱藏層的輸出壓成 2 個主成分（PC1 ${pv[0]}、PC2 ${pv[1]}）。已確認案例在圖上會和其他客戶分開。</p>
+    <div class="legend"><span><i style="background:var(--accent)"></i>已確認案例</span><span><i style="background:var(--muted);opacity:.5"></i>其他客戶（抽樣 300 位）</span></div>
+    <div id="pcaChart"></div>
+    <p class="sub" style="margin:8px 0 0">PC1 主要反映：${pcTxt("PC1 相關係數")}。<br>PC2 主要反映：${pcTxt("PC2 相關係數")}。</p></div>
+  <div class="grid two" style="margin-top:16px">
+    <div class="card"><h2>決策樹的判斷規則</h2><p class="sub">深度 3 的樹，規則可直接閱讀，但只抓得到銷售類情境。</p><pre class="rules">${esc(M.dtRules)}</pre></div>
+    <div class="card"><h2>輸入變數（${M.features.length} 個）</h2><p class="sub">全部由銀行本來就有的日常資料計算，不使用案例答案。</p>
+      <table><thead><tr><th>變數</th><th>用到的銀行資料</th><th>計算方式</th></tr></thead>
+      <tbody>${M.features.map(f => `<tr><td>${esc(f["變數"])}</td><td class="note">${esc(f["來源資料表"])}</td><td>${esc(f["計算方式"])}</td></tr>`).join("")}</tbody></table></div>
+  </div>
+  <p class="note" style="margin-top:12px">未來方向：以「客戶－員工－裝置－受款帳戶」建立關係圖，使用圖神經網路（GNN）找出共用裝置、電話或受款帳戶的集團性異常；解釋方式為圖嵌入的主成分分析與 GNNExplainer 找出關鍵連結。</p>`;
+  drawImportance(M.importance, $("#impChart"));
+  drawScatter(M.points, $("#pcaChart"));
+}
+function drawImportance(rows, el){
+  const key = "神經網路（多層感知器）";
+  const data = rows.filter(r => r[key] > 0.001);
+  const W = 560, rowH = 28, L = 170, R = 56, H = data.length * rowH + 8, max = Math.max(...data.map(r => r[key]));
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="神經網路的變數重要度">`;
+  data.forEach((r, i) => {
+    const y = 4 + i * rowH, w = (W - L - R) * r[key] / max;
+    s += `<text x="${L - 8}" y="${y + 17}" text-anchor="end" style="font-size:12px;fill:var(--text)">${esc(r["變數"])}</text>
+      <path d="M${L},${y + 6} h${Math.max(w - 4, 1)} q4,0 4,4 v8 q0,4 -4,4 h${-Math.max(w - 4, 1)} z" fill="var(--accent)"/>
+      <text x="${L + w + 6}" y="${y + 17}" style="font-size:12px">${r[key].toFixed(2)}</text>`;
+  });
+  el.innerHTML = s + `</svg>`;
+}
+function drawScatter(pts, el){
+  const W = 960, H = 340, P = 36;
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const X = v => P + (W - 2 * P) * (v - x0) / ((x1 - x0) || 1), Y = v => H - P - (H - 2 * P) * (v - y0) / ((y1 - y0) || 1);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="神經網路隱藏層主成分散布圖">
+    <line x1="${P}" x2="${W - P}" y1="${H - P}" y2="${H - P}" stroke="var(--line)"/><line x1="${P}" x2="${P}" y1="${P / 2}" y2="${H - P}" stroke="var(--line)"/>
+    <text x="${W - P}" y="${H - 10}" text-anchor="end">PC1</text><text x="${P + 4}" y="${P / 2 + 10}">PC2</text>`;
+  [...pts].sort((a, b) => a.pos - b.pos).forEach(p => {
+    s += p.pos ? `<circle class="pt" data-id="${p.id}" cx="${X(p.x)}" cy="${Y(p.y)}" r="6" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`
+               : `<circle class="pt" data-id="${p.id}" cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="var(--muted)" fill-opacity=".45"/>`;
+  });
+  el.innerHTML = s + `</svg>`;
+  el.querySelectorAll(".pt").forEach(c => {
+    const p = pts.find(q => q.id === c.dataset.id);
+    c.onmouseenter = e => showTip(e, `${p.id}｜${p.pos ? "已確認案例" : "其他客戶"}<br>PC1 ${p.x.toFixed(2)}、PC2 ${p.y.toFixed(2)}`);
+    c.onmousemove = moveTip; c.onmouseleave = hideTip;
+  });
+}
+
+/* ---------- 規則說明 ---------- */
+$("#ruleRows").innerHTML = D.rules.map(r => `<tr><td><b>${r.id}</b> ${esc(r.name)}<div class="note">${esc(r.group)}</div></td><td>${esc(r.principle)}</td>
+  <td>${esc(r.desc)}<div class="note" style="margin-top:4px">${r.thresholds.map(esc).join("<br>")}</div></td>
+  <td>${esc(r.basis)}<ol class="refs">${r.refs.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join("")}</ol></td>
+  <td><b style="font-size:18px">${r.weight}</b> 分<div class="note">${esc(r.weight_reason)}</div></td></tr>`).join("");
+
+renderList(); renderIncident(); renderModel(); if (caseList.length) showCase(caseList[0].id);
+</script>
+</body>
+</html>
